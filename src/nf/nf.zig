@@ -68,6 +68,7 @@ pub const NF = struct {
     pub fn init(allocator: Allocator) !NF {
         // Initialize decoder from embedded binary data
         var decoder = try Decoder.init(compressed, allocator);
+        defer decoder.deinit(allocator);
 
         // Read unicode version string
         const unicodeVersion = try decoder.ReadString(allocator);
@@ -115,6 +116,7 @@ pub const NF = struct {
 
         for (decomp1, decomp1A) |cp, target| {
             const decomp = try allocator.alloc(u21, 1);
+            errdefer allocator.free(decomp);
             decomp[0] = @intCast(target);
             try decomps.put(@intCast(cp), decomp);
         }
@@ -134,6 +136,7 @@ pub const NF = struct {
 
             // Build decomps map: cp -> [cpB, cpA] (Note: B comes first!)
             const decomp = try allocator.alloc(u21, 2);
+            errdefer allocator.free(decomp);
             decomp[0] = cpB;
             decomp[1] = cpA;
             try decomps.put(cp_u21, decomp);
@@ -165,9 +168,6 @@ pub const NF = struct {
 
         // Assert we've consumed all data
         decoder.assertEOF();
-
-        // Clean up decoder's allocated memory
-        decoder.deinit(allocator);
 
         return NF{
             .unicodeVersion = unicodeVersion,

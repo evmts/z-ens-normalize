@@ -35,7 +35,12 @@ function transform(fn, bytes) {
 assert.equal(exports.zens_init(), 0);
 assert.equal(transform('zens_normalize_into', encoder.encode('Nick.ETH')), 'nick.eth');
 assert.equal(transform('zens_beautify_into', encoder.encode('🏴‍☠.eth')), '🏴‍☠️.eth');
+assert.equal(transform('zens_beautify_into', encoder.encode('ξ.eth')), 'Ξ.eth');
+assert.equal(transform('zens_beautify_into', encoder.encode('αβγδξ.eth')), 'αβγδξ.eth');
 assert.equal(transform('zens_normalize_into', encoder.encode('')), '');
 assert.equal(transform('zens_normalize_into', encoder.encode('a..eth')), -11);
+assert.equal(transform('zens_normalize_into', encoder.encode('ab--test.eth')), -3);
+assert.equal(transform('zens_normalize_into', encoder.encode('sсоре.eth')), -4);
+assert.equal(transform('zens_normalize_into', encoder.encode('αβγ.eth')), -5);
 assert.equal(transform('zens_normalize_into', Uint8Array.of(0xe2, 0x82)), -2);
 exports.zens_deinit();

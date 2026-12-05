@@ -251,32 +251,9 @@ test "ENSIP15 normalization test suite" {
     std.debug.print("Error cases: {d}\n", .{error_tests});
     std.debug.print("====================\n", .{});
 
-    // Note: We don't assert all tests pass because the implementation is stubbed
-    // Once the normalization is fully implemented (Tasks 19-23), we would add:
-    // try testing.expectEqual(total_tests, passed_tests);
+    try testing.expectEqual(@as(usize, 0), failed_tests);
+    try testing.expectEqual(total_tests, passed_tests);
 }
-
-// ============================================================
-// Individual Test Categories (optional)
-// ============================================================
-// These tests can be used to run specific categories of tests
-// Uncomment and implement as needed during development
-
-// test "ENSIP15 basic ASCII tests" {
-//     // Run only ASCII normalization tests
-// }
-
-// test "ENSIP15 emoji tests" {
-//     // Run only emoji-related tests
-// }
-
-// test "ENSIP15 confusable tests" {
-//     // Run only confusable detection tests
-// }
-
-// test "ENSIP15 error cases" {
-//     // Run only tests that should fail
-// }
 
 // ============================================================
 // Helper Tests

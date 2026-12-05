@@ -77,8 +77,7 @@
         "include",
         "tests",
         "test-data",
-        // For example...
-        //"LICENSE",
-        //"README.md",
+        "LICENSE",
+        "README.md",
     },
 }

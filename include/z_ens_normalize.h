@@ -90,7 +90,7 @@ void zens_deinit(void);
  * - Ensures proper label structure
  *
  * Example:
- *   ZensResult result = zens_normalize("Nick.ETH", 0);
+ *   ZensResult result = zens_normalize((const uint8_t *)"Nick.ETH", 0);
  *   if (result.error_code == ZENS_SUCCESS) {
  *       printf("%.*s\n", (int)result.len, result.data);
  *       zens_free(result);
@@ -111,7 +111,7 @@ ZensResult zens_normalize(const uint8_t *input, size_t input_len);
  * - More visually appealing for UI display
  *
  * Example:
- *   ZensResult result = zens_beautify("🏴‍☠️nick.eth", 0);
+ *   ZensResult result = zens_beautify((const uint8_t *)"🏴‍☠️nick.eth", 0);
  *   if (result.error_code == ZENS_SUCCESS) {
  *       printf("%.*s\n", (int)result.len, result.data);
  *       zens_free(result);

@@ -58,9 +58,6 @@ pub const ZensError = enum(c_int) {
     }
 };
 
-// Opaque allocator handle for C API
-const ZensAllocator = opaque {};
-
 // Result struct for C API
 pub const ZensResult = extern struct {
     data: ?[*]u8,

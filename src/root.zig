@@ -6,7 +6,7 @@
 //! ## Usage Examples
 //!
 //! ```zig
-//! const ens = @import("ens-normalize");
+//! const ens = @import("z_ens_normalize");
 //! const std = @import("std");
 //!
 //! pub fn main() !void {
@@ -23,10 +23,11 @@
 //!     const beautified = try instance.beautify(allocator, "nick.eth");
 //!     defer allocator.free(beautified);
 //!
-//!     // Option 3: Create own instance (when init is implemented)
-//!     // const my_instance = try ens.Ensip15.init();
-//!     // const result = try my_instance.normalize(allocator, "test");
-//!     // defer allocator.free(result);
+//!     // Option 3: Create an owned instance
+//!     var my_instance = try ens.Ensip15.init(allocator);
+//!     defer my_instance.deinit();
+//!     const result = try my_instance.normalize(allocator, "test.eth");
+//!     defer allocator.free(result);
 //! }
 //! ```
 

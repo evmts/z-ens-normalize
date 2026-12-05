@@ -119,16 +119,13 @@ test "NF normalization tests" {
                 const nfd_result = nf.nfd(allocator, input_cps) catch |err| {
                     std.debug.print("  [FAIL-NFD] Test {d}: nfd() returned error: {}\n", .{ i, err });
                     std.debug.print("    Input: {s}\n", .{input_utf8});
-                    failed_tests += 1;
-                    // Continue to test NFC even if NFD fails
-                    @panic("NFD failed (expected - implementation is stubbed)");
+                    return err;
                 };
                 defer allocator.free(nfd_result);
 
                 const nfd_utf8 = codepointsToUtf8(allocator, nfd_result) catch |err| {
                     std.debug.print("  [ERROR-NFD] Test {d}: Failed to convert NFD result to UTF-8: {}\n", .{ i, err });
-                    failed_tests += 1;
-                    @panic("NFD result conversion failed");
+                    return err;
                 };
                 defer allocator.free(nfd_utf8);
 
@@ -144,10 +141,6 @@ test "NF normalization tests" {
                     std.debug.print("    Expected: '{s}'\n", .{expected_nfd});
                     std.debug.print("    Got:      '{s}'\n", .{nfd_utf8});
                     failed_tests += 1;
-
-                    // For now, we expect all tests to fail, so this is normal
-                    // Uncomment the following line when implementation is complete:
-                    // return error.TestFailed;
                 } else {
                     passed_tests += 1;
                 }
@@ -158,16 +151,13 @@ test "NF normalization tests" {
                 const nfc_result = nf.nfc(allocator, input_cps) catch |err| {
                     std.debug.print("  [FAIL-NFC] Test {d}: nfc() returned error: {}\n", .{ i, err });
                     std.debug.print("    Input: {s}\n", .{input_utf8});
-                    failed_tests += 1;
-                    // Continue to next test case
-                    @panic("NFC failed (expected - implementation is stubbed)");
+                    return err;
                 };
                 defer allocator.free(nfc_result);
 
                 const nfc_utf8 = codepointsToUtf8(allocator, nfc_result) catch |err| {
                     std.debug.print("  [ERROR-NFC] Test {d}: Failed to convert NFC result to UTF-8: {}\n", .{ i, err });
-                    failed_tests += 1;
-                    @panic("NFC result conversion failed");
+                    return err;
                 };
                 defer allocator.free(nfc_utf8);
 
@@ -195,10 +185,6 @@ test "NF normalization tests" {
                     }
                     std.debug.print("]\n", .{});
                     failed_tests += 1;
-
-                    // For now, we expect all tests to fail, so this is normal
-                    // Uncomment the following line when implementation is complete:
-                    // return error.TestFailed;
                 } else {
                     passed_tests += 1;
                 }
@@ -212,26 +198,18 @@ test "NF normalization tests" {
     std.debug.print("Passed: {d}\n", .{passed_tests});
     std.debug.print("Failed: {d}\n", .{failed_tests});
 
-    // NOTE: We expect all tests to fail because NF methods are stubbed
-    // Uncomment this when implementation is complete:
-    // if (failed_tests > 0) {
-    //     return error.TestsFailed;
-    // }
+    try testing.expectEqual(@as(usize, 0), failed_tests);
+    try testing.expectEqual(total_tests, passed_tests);
 }
 
-// Simple smoke test to verify NF can be initialized (will panic)
+// Verify NF can be initialized and deinitialized without leaks
 test "NF initialization" {
     const allocator = testing.allocator;
 
-    // NF.init() is actually implemented, so test it properly
-    var nf = NF.init(allocator) catch |err| {
-        std.debug.print("NF.init() returned error: {}\n", .{err});
-        return;
-    };
+    var nf = try NF.init(allocator);
     defer nf.deinit(allocator);
 
-    // If we get here, init succeeded as expected
-    std.debug.print("NF.init() succeeded as expected\n", .{});
+    try testing.expect(nf.unicodeVersion.len > 0);
 }
 
 // Test decomp map contains problematic codepoints

@@ -2,6 +2,7 @@
 
 > Zero-dependency Zig implementation of [ENSIP-15](https://docs.ens.domains/ensip/15): ENS Name Normalization Standard
 
+[![CI](https://github.com/evmts/z-ens-normalize/actions/workflows/ci.yml/badge.svg)](https://github.com/evmts/z-ens-normalize/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 A complete port of [go-ens-normalize](https://github.com/adraffy/go-ens-normalize) to Zig, providing ENS (Ethereum Name Service) domain name normalization according to ENSIP-15 specification.
@@ -231,7 +232,7 @@ int main(void) {
     zens_init();
 
     // Normalize a name
-    ZensResult result = zens_normalize("Nick.ETH", 0);
+    ZensResult result = zens_normalize((const uint8_t *)"Nick.ETH", 0);
     if (result.error_code == ZENS_SUCCESS) {
         printf("Normalized: %.*s\n", (int)result.len, result.data);
         zens_free(result);
@@ -418,8 +419,8 @@ node examples/example_node.mjs
 
 # Browser example
 zig build wasm
-# Serve examples/ directory with HTTP server
-python -m http.server 8000
+# Serve repository root with HTTP server
+python3 -m http.server 8000
 # Open http://localhost:8000/examples/example.html
 ```
 
@@ -507,9 +508,13 @@ z-ens-normalize/
 │   ├── example.html          # Browser WASM example
 │   └── example_node.mjs      # Node.js WASM example
 ├── tests/
-│   ├── ensip15_test.zig      # ENSIP-15 validation tests
-│   ├── nf_test.zig           # Unicode normalization tests
-│   └── init_test.zig         # Initialization tests
+│   ├── ensip15_test.zig      # ENSIP-15 conformance test suite (38,613 cases)
+│   ├── nf_test.zig           # Unicode NFC/NFD conformance suite (40,068 cases)
+│   ├── init_test.zig         # Concurrent singleton initialization tests
+│   ├── fuzz_test.zig         # Property-based fuzz & OOM cleanup tests
+│   ├── c_api_test.c          # C ABI integration tests
+│   ├── wasm_test.mjs         # Node.js freestanding WASM integration tests
+│   └── benchmark.c           # Cold/warm latency benchmark
 ├── test-data/
 │   ├── ensip15-tests.json    # ENSIP-15 test cases
 │   └── nf-tests.json         # NF test cases
@@ -627,7 +632,7 @@ MIT License - see LICENSE file for details
 
 ## Support
 
-- **Issues:** [GitHub Issues](https://github.com/YOUR_USERNAME/z-ens-normalize/issues)
+- **Issues:** [GitHub Issues](https://github.com/evmts/z-ens-normalize/issues)
 - **ENS Discord:** [discord.gg/ensdomains](https://discord.gg/ensdomains)
 
 ---
