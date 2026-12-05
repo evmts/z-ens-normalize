@@ -1,0 +1,21 @@
+{
+  "apiVersion": 1,
+  "contributes": {
+    "triggers": [
+      {
+        "on": "cron",
+        "flow": "gardening",
+        "cron": "20 7 * * *",
+        "timezone": "America/Los_Angeles",
+        "overlap": "skip",
+        "catchUp": "none",
+        "title": "Daily repository gardening"
+      },
+      {
+        "on": "manual",
+        "flow": "gardening",
+        "title": "Run daily repository gardening"
+      }
+    ]
+  }
+}
