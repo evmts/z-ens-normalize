@@ -207,8 +207,21 @@ pub fn build(b: *std.Build) void {
     e2e_step.dependOn(&b.addRunArtifact(c_api_test).step);
     e2e_step.dependOn(&wasm_test.step);
 
+    const zig_bench_mod = b.createModule(.{
+        .root_source_file = b.path("tests/bench.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    zig_bench_mod.addImport("z_ens_normalize", mod);
+    const zig_benchmark = b.addExecutable(.{
+        .name = "zig-benchmark",
+        .root_module = zig_bench_mod,
+    });
+
     const benchmark = addCProgram(b, "benchmark", "tests/benchmark.c", c_lib);
-    const bench_step = b.step("bench", "Measure cold initialization and warm normalization");
+    const bench_step = b.step("bench", "Measure ENSIP-15, NF, and C ABI latency and throughput");
+    bench_step.dependOn(&b.addRunArtifact(zig_benchmark).step);
     bench_step.dependOn(&b.addRunArtifact(benchmark).step);
 
     // ============================================================

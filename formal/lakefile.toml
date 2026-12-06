@@ -1,0 +1,6 @@
+name = "ens-norm-formal"
+version = "0.1.0"
+defaultTargets = ["EnsNormFormal"]
+
+[[lean_lib]]
+name = "EnsNormFormal"

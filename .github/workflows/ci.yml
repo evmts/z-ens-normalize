@@ -71,3 +71,41 @@ jobs:
           use-cache: false
       - name: Build and test with Zig 0.17.1
         run: *checks
+
+  formal:
+    name: Formal Verification (Lean 4)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Lean 4 toolchain
+        uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: formal
+          auto-config: 'false'
+          use-mathlib-cache: 'false'
+          use-github-cache: 'false'
+      - name: Build Lean 4 proofs and enforce zero sorry / zero custom axioms
+        working-directory: formal
+        run: |
+          set -euo pipefail
+          ! grep -En '\bsorry\b|\badmit\b|^\s*axiom\b' EnsNormFormal.lean
+          lake build
+          lake env lean --stdin <<'EOF' | tee /tmp/axioms.txt
+          import EnsNormFormal
+          #print axioms EnsNormFormal.joinLabels_splitLabels
+          #print axioms EnsNormFormal.splitLabels_joinLabels
+          #print axioms EnsNormFormal.splitLabels_no_dot
+          #print axioms EnsNormFormal.splitLabels_length
+          #print axioms EnsNormFormal.asciiLower_idempotent
+          #print axioms EnsNormFormal.asciiLower_preserves_dot
+          #print axioms EnsNormFormal.checkLeadingUnderscore_iff
+          #print axioms EnsNormFormal.checkLabelExtension_iff
+          #print axioms EnsNormFormal.checkFenced_no_leading
+          #print axioms EnsNormFormal.checkFenced_no_trailing
+          #print axioms EnsNormFormal.checkFenced_no_adjacent
+          #print axioms EnsNormFormal.normalizeName_idempotent
+          #print axioms EnsNormFormal.normalizeAsciiName_idempotent
+          #print axioms EnsNormFormal.hangul_decompose_compose_roundtrip
+          #print axioms EnsNormFormal.determineGroup_sound
+          EOF
+          ! grep -iE 'sorryAx|axiom' /tmp/axioms.txt | grep -vE 'depends on axioms: \[(propext|Classical\.choice|Quot\.sound|, )+\]'

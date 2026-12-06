@@ -2,6 +2,40 @@ const std = @import("std");
 const ens = @import("z_ens_normalize");
 const allocator = std.testing.allocator;
 
+const seed_corpus = [_][]const u8{
+    "",
+    ".",
+    "..",
+    ".eth",
+    "eth.",
+    "Nick.ETH",
+    "Sub.Domain.Vitalik.ETH",
+    "xn--test.eth",
+    "ab--cd.eth",
+    "_leading.eth",
+    "__ok.eth",
+    "bad_underscore.eth",
+    "trailing_.eth",
+    "Cafe\u{0301}.ETH",
+    "caf\u{00e9}.eth",
+    "\u{200d}a.eth",
+    "a\u{200d}\u{200d}b.eth",
+    "a\u{200d}.eth",
+    "\u{0301}a.eth",
+    "🚀\u{0301}.eth",
+    "e\u{0301}\u{0301}.eth",
+    "e\u{0300}\u{0301}\u{0302}\u{0303}\u{0304}.eth",
+    "\u{0430}.eth", // Cyrillic whole-script confusable
+    "a\u{0430}.eth", // Latin + Cyrillic illegal mixture
+    "🏴‍☠️.ξ.eth",
+    "🚀RaFFY🚴‍♂️.eTh",
+    "한글.eth",
+    "\u{00ad}.eth",
+    "a\xe2\x82", // truncated UTF-8
+    "\xff\xfe\xfd", // invalid UTF-8 bytes
+    "a\xc0\xaf.eth", // overlong UTF-8
+};
+
 fn checkName(input: []const u8) !void {
     const normalized = ens.normalize(allocator, input) catch |err| {
         if (err == error.OutOfMemory) return err;
@@ -11,6 +45,13 @@ fn checkName(input: []const u8) !void {
     defer allocator.free(normalized);
     try std.testing.expect(std.unicode.utf8ValidateSlice(normalized));
 
+    // Dot separator count is preserved across valid normalization.
+    try std.testing.expectEqual(
+        std.mem.count(u8, input, "."),
+        std.mem.count(u8, normalized, "."),
+    );
+
+    // normalize is idempotent: normalize(normalize(x)) == normalize(x)
     const repeated = try ens.normalize(allocator, normalized);
     defer allocator.free(repeated);
     try std.testing.expectEqualStrings(normalized, repeated);
@@ -28,6 +69,92 @@ fn checkName(input: []const u8) !void {
     const canonical = try ens.normalize(allocator, beautiful);
     defer allocator.free(canonical);
     try std.testing.expectEqualStrings(normalized, canonical);
+}
+
+fn checkNFBytes(nf: *const ens.NF, raw: []const u8) !void {
+    var cps_buf: [64]u21 = undefined;
+    var n: usize = 0;
+    var i: usize = 0;
+    while (i + 2 < raw.len and n < cps_buf.len) : (i += 3) {
+        const raw_cp: u24 = (@as(u24, raw[i]) << 16) | (@as(u24, raw[i + 1]) << 8) | @as(u24, raw[i + 2]);
+        const bounded: u21 = @intCast(raw_cp % 0x110000);
+        // Skip UTF-16 surrogate range U+D800..U+DFFF (not valid Unicode scalar values).
+        if (bounded >= 0xD800 and bounded <= 0xDFFF) continue;
+        cps_buf[n] = bounded;
+        n += 1;
+    }
+    const cps = cps_buf[0..n];
+
+    const nfc1 = try nf.nfc(allocator, cps);
+    defer allocator.free(nfc1);
+    const nfd1 = try nf.nfd(allocator, cps);
+    defer allocator.free(nfd1);
+
+    const nfc2 = try nf.nfc(allocator, nfc1);
+    defer allocator.free(nfc2);
+    try std.testing.expectEqualSlices(u21, nfc1, nfc2);
+
+    const nfd2 = try nf.nfd(allocator, nfd1);
+    defer allocator.free(nfd2);
+    try std.testing.expectEqualSlices(u21, nfd1, nfd2);
+
+    const nfc_of_nfd = try nf.nfc(allocator, nfd1);
+    defer allocator.free(nfc_of_nfd);
+    try std.testing.expectEqualSlices(u21, nfc1, nfc_of_nfd);
+
+    const nfd_of_nfc = try nf.nfd(allocator, nfc1);
+    defer allocator.free(nfd_of_nfc);
+    try std.testing.expectEqualSlices(u21, nfd1, nfd_of_nfc);
+}
+
+test "native std.testing.fuzz target for ENSIP-15 normalize and beautify" {
+    if (comptime @hasDecl(std.testing, "Smith")) {
+        const Harness = struct {
+            fn testOne(_: void, smith: *std.testing.Smith) anyerror!void {
+                var buf: [128]u8 = undefined;
+                const len = smith.sliceWithHash(&buf, 0x454e5331);
+                try checkName(buf[0..len]);
+            }
+        };
+        try std.testing.fuzz({}, Harness.testOne, .{ .corpus = &seed_corpus });
+    } else {
+        const Harness = struct {
+            fn testOne(_: void, input: []const u8) anyerror!void {
+                try checkName(input);
+            }
+        };
+        try std.testing.fuzz({}, Harness.testOne, .{ .corpus = &seed_corpus });
+    }
+}
+
+test "native std.testing.fuzz target for Unicode NF algebraic laws" {
+    var nf = try ens.NF.init(allocator);
+    defer nf.deinit(allocator);
+
+    const nf_corpus = [_][]const u8{
+        "",
+        "\x00\x00a\x00\x03\x01",
+        "\x00\x00\xe9\x00\xac\x00\x00\x11\x00\x00\x11\x61\x00\x11\xa8",
+        "\x00\x09\x58\x00\x1e\x0b\x00\x03\x23\x00\x03\x08",
+    };
+
+    if (comptime @hasDecl(std.testing, "Smith")) {
+        const Harness = struct {
+            fn testOne(ctx: *const ens.NF, smith: *std.testing.Smith) anyerror!void {
+                var buf: [192]u8 = undefined;
+                const len = smith.sliceWithHash(&buf, 0x4e463031);
+                try checkNFBytes(ctx, buf[0..len]);
+            }
+        };
+        try std.testing.fuzz(&nf, Harness.testOne, .{ .corpus = &nf_corpus });
+    } else {
+        const Harness = struct {
+            fn testOne(ctx: *const ens.NF, input: []const u8) anyerror!void {
+                try checkNFBytes(ctx, input);
+            }
+        };
+        try std.testing.fuzz(&nf, Harness.testOne, .{ .corpus = &nf_corpus });
+    }
 }
 
 test "normalization properties over generated ENS labels and arbitrary bytes" {
@@ -102,6 +229,7 @@ test "normalization and beautification clean up after allocation failure" {
     _ = ens.shared();
     try std.testing.checkAllAllocationFailures(allocator, normalizeWithAllocator, .{});
     try std.testing.checkAllAllocationFailures(allocator, beautifyWithAllocator, .{});
+    try std.testing.checkAllAllocationFailures(allocator, invalidNameWithAllocator, .{});
 }
 
 fn normalizeWithAllocator(test_allocator: std.mem.Allocator) !void {
@@ -114,6 +242,17 @@ fn beautifyWithAllocator(test_allocator: std.mem.Allocator) !void {
     const result = try ens.beautify(test_allocator, "🏴‍☠.ξ.eth");
     defer test_allocator.free(result);
     try std.testing.expectEqualStrings("🏴‍☠️.Ξ.eth", result);
+}
+
+fn invalidNameWithAllocator(test_allocator: std.mem.Allocator) !void {
+    const res = ens.normalize(test_allocator, "caf\u{00e9}.ab--cd.eth");
+    if (res) |out| {
+        test_allocator.free(out);
+        return error.TestUnexpectedResult;
+    } else |err| {
+        if (err == error.OutOfMemory) return error.OutOfMemory;
+        try std.testing.expectEqual(error.InvalidLabelExtension, err);
+    }
 }
 
 test "truncated UTF-8 returns a validation error" {

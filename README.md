@@ -184,28 +184,41 @@ const decomposed = try nf.nfd(allocator, &[_]u21{ 0xE0 }); // "a" + "̀"
 defer allocator.free(decomposed);
 ```
 
-## Testing
+## Verification, Fuzzing & Benchmarks
 
 Run the same checks as CI from the repository root. The end-to-end tests require
-Node.js on your PATH.
+Node.js on your PATH; formal proofs require [Lean 4](https://leanprover.github.io/) (`lake`).
 
 ```sh
+zig fmt --check build.zig build.zig.zon src tests
 zig build install c-lib wasm-all copy-test-data
-zig build test
-zig build fuzz
-zig build e2e
-zig build bench
+zig build test --summary all
+zig build fuzz --summary all
+zig build e2e --summary all
+zig build bench -Doptimize=ReleaseFast --summary all
+(cd formal && lake build)
 ```
 
-- `test` runs the unit tests, concurrent singleton initialization test, and the
-  embedded ENSIP-15 and Unicode normalization conformance fixtures.
-- `fuzz` runs a reproducible set of generated ENS names and arbitrary bytes,
-  checking canonicalization, idempotence, validation errors, and allocation failure cleanup.
-- `e2e` exercises the static library from C and the freestanding WebAssembly
+- **`zig build test`** — unit tests, concurrent singleton initialization test, and the
+  embedded ENSIP-15 (38,613 cases) and Unicode 17.0.0 NF (40,068 cases) conformance suites.
+- **`zig build fuzz`** — native `std.testing.fuzz` targets for ENSIP-15 and Unicode NF
+  (seeded adversarial corpus + continuous fuzzing with `zig build fuzz -- --fuzz`),
+  4,096 generated ENS/arbitrary-byte property checks (UTF-8 validity, dot-boundary preservation,
+  idempotence, beautify coherence), and `checkAllAllocationFailures` OOM cleanup checks.
+- **`zig build e2e`** — exercises the static library from C and the freestanding WebAssembly
   module from Node.js, including result ownership and malformed input.
-- `bench` reports cold first-call time and average warm normalization time across
-  ASCII, combining marks, and emoji. CI checks for successful execution.
-- `copy-test-data` installs the checked-in fixtures to `zig-out/test-data/`.
+- **`zig build bench -Doptimize=ReleaseFast`** — measures cold initialization, Zig ENSIP-15
+  (`normalize`/`beautify`) and Unicode `NF` (`nfc`/`nfd`) p50/p95/p99 latency and ops/sec across
+  ASCII, multi-label, combining marks, mixed emoji, and invalid inputs, plus C ABI throughput.
+- **`(cd formal && lake build)`** — machine-checked Lean 4 proofs (`formal/EnsNormFormal.lean`,
+  0 `sorry`, 0 custom axioms) verifying dot-splitting/joining bijection, ASCII lowercasing &
+  separator preservation, leading-underscore/label-extension/fenced automata, compositional
+  pipeline idempotence, all 11,172 Hangul algorithmic roundtrips, and script-group intersection
+  soundness.
+- **`zig build copy-test-data`** — installs the checked-in fixtures to `zig-out/test-data/`.
+
+See [docs/architecture.md](docs/architecture.md) for the full pipeline, NFC/NFD, C ABI, and
+WebAssembly design, and [AGENTS.md](AGENTS.md) for contributor/agent conventions.
 
 ## C FFI Bindings
 
@@ -511,13 +524,21 @@ z-ens-normalize/
 │   ├── ensip15_test.zig      # ENSIP-15 conformance test suite (38,613 cases)
 │   ├── nf_test.zig           # Unicode NFC/NFD conformance suite (40,068 cases)
 │   ├── init_test.zig         # Concurrent singleton initialization tests
-│   ├── fuzz_test.zig         # Property-based fuzz & OOM cleanup tests
+│   ├── fuzz_test.zig         # Native std.testing.fuzz, PRNG & OOM cleanup tests
+│   ├── bench.zig             # Zig ENSIP-15 & NF throughput/latency benchmarks
 │   ├── c_api_test.c          # C ABI integration tests
 │   ├── wasm_test.mjs         # Node.js freestanding WASM integration tests
-│   └── benchmark.c           # Cold/warm latency benchmark
+│   └── benchmark.c           # C ABI cold/warm latency benchmark
+├── formal/
+│   ├── EnsNormFormal.lean    # Lean 4 proofs (0 sorry, 0 custom axioms)
+│   ├── lakefile.toml         # Lake project configuration
+│   └── lean-toolchain        # Pinned Lean 4 toolchain
+├── docs/
+│   └── architecture.md       # Pipeline, NFC/NFD, C ABI & WASM architecture
 ├── test-data/
 │   ├── ensip15-tests.json    # ENSIP-15 test cases
 │   └── nf-tests.json         # NF test cases
+├── AGENTS.md                 # Coding, verification, and jj conventions
 ├── build.zig                 # Build configuration
 └── README.md                 # This file
 ```

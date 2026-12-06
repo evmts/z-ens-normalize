@@ -27,7 +27,7 @@ const docsAndGuards = CiJob.make("docs-and-guards", {
     },
     {
       name: "verify-readme-links-and-zon",
-      run: "node -e 'const fs = require(\"node:fs\"); const readme = fs.readFileSync(\"README.md\", \"utf8\"); if (readme.includes(\"YOUR_USERNAME\")) { console.error(\"Placeholder URL found in README.md\"); process.exit(1); } const zon = fs.readFileSync(\"build.zig.zon\", \"utf8\"); for (const p of [\"LICENSE\", \"README.md\"]) { if (!zon.includes(p)) { console.error(\"build.zig.zon missing\", p); process.exit(1); } } console.log(\"README and build.zig.zon hygiene OK\");'",
+      run: "node -e 'const fs = require(\"node:fs\"); const readme = fs.readFileSync(\"README.md\", \"utf8\"); if (readme.includes(\"YOUR_USERNAME\")) { console.error(\"Placeholder URL found in README.md\"); process.exit(1); } for (const f of [\"AGENTS.md\", \"docs/architecture.md\", \"formal/EnsNormFormal.lean\", \"tests/bench.zig\"]) { if (!fs.existsSync(f) || fs.statSync(f).size === 0) { console.error(\"Missing required artifact:\", f); process.exit(1); } } const lean = fs.readFileSync(\"formal/EnsNormFormal.lean\", \"utf8\"); if (/\\bsorry\\b|\\badmit\\b|^\\s*axiom\\b/m.test(lean)) { console.error(\"sorry/admit/axiom found in formal/EnsNormFormal.lean\"); process.exit(1); } const zon = fs.readFileSync(\"build.zig.zon\", \"utf8\"); for (const p of [\"LICENSE\", \"README.md\"]) { if (!zon.includes(p)) { console.error(\"build.zig.zon missing\", p); process.exit(1); } } console.log(\"README, docs, formal, and build.zig.zon hygiene OK\");'",
       timeoutSeconds: 60,
     },
   ],
@@ -36,9 +36,14 @@ const docsAndGuards = CiJob.make("docs-and-guards", {
 const zigSuite = CiJob.make("zig-conformance-suite", {
   steps: [
     {
-      name: "zig-build-test-fuzz-e2e",
-      run: "if command -v zig >/dev/null 2>&1; then zig version && zig build install c-lib wasm-all copy-test-data -Doptimize=ReleaseSafe && zig build test -Doptimize=ReleaseSafe && zig build fuzz -Doptimize=ReleaseSafe && zig build e2e && node examples/example_node.mjs; else echo 'SKIP: zig not installed in sandbox container'; fi",
+      name: "zig-build-test-fuzz-e2e-bench",
+      run: "if command -v zig >/dev/null 2>&1; then zig version && zig build install c-lib wasm-all copy-test-data -Doptimize=ReleaseSafe && zig build test -Doptimize=ReleaseSafe && zig build fuzz -Doptimize=ReleaseSafe && zig build e2e && zig build bench -Doptimize=ReleaseSafe && node examples/example_node.mjs; else echo 'SKIP: zig not installed in sandbox container'; fi",
       timeoutSeconds: 540,
+    },
+    {
+      name: "lean-formal-check",
+      run: "if command -v lake >/dev/null 2>&1; then (cd formal && lake build); else echo 'SKIP: lake not installed in sandbox container'; fi",
+      timeoutSeconds: 300,
     },
   ],
 })
