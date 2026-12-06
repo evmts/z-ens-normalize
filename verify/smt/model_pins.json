@@ -1,0 +1,8 @@
+{
+  "hangul_constants_and_predicate": "48a3ec2990c320d0e55badc312f4fe51ae49cb2d63a25c10b1dbb68d0bf17480",
+  "hangul_compose": "777f60f60a82cb797ff96602d2293b1f2411b3d295a243b6d17b2331998bebcc",
+  "hangul_decompose": "91718dbb26e0939e1521d4e9bb61c95599212464d80ee7f30fd0bbd661995dc5",
+  "extension_guard": "ea3defe22147f9826dc3a1ac07c7e35c17692a70d4a7ac6efdaf8e21f9fdd41c",
+  "abi_allocate": "29a357905af0cafcc0be3c5a3f35431a0413a103ad3482f306d9444a52c29cdb",
+  "abi_release": "be7aac712421a1bda3a551fd3bf18a7d3872eb59827a8d0c668f52bd61507a73"
+}

@@ -84,11 +84,9 @@ pub const Ensip15 = struct {
 
         // Initialize NF
         var nf_ptr = try allocator.create(NF);
+        errdefer allocator.destroy(nf_ptr);
         nf_ptr.* = try NF.init(allocator);
-        errdefer {
-            nf_ptr.deinit(allocator);
-            allocator.destroy(nf_ptr);
-        }
+        errdefer nf_ptr.deinit(allocator);
 
         // Read all RuneSets
         const should_escape_ints = try decoder.ReadUnique(allocator);
@@ -231,6 +229,7 @@ pub const Ensip15 = struct {
 
         const possibly_valid = blk: {
             var list: std.ArrayListUnmanaged(u21) = .empty;
+            defer list.deinit(allocator);
             var pv_iter = possibly_valid_map.keyIterator();
             while (pv_iter.next()) |cp_ptr| {
                 try list.append(allocator, cp_ptr.*);
@@ -252,6 +251,7 @@ pub const Ensip15 = struct {
 
         const unique_non_confusables = blk: {
             var list: std.ArrayListUnmanaged(u21) = .empty;
+            defer list.deinit(allocator);
             var u_iter = union_map.keyIterator();
             while (u_iter.next()) |cp_ptr| {
                 try list.append(allocator, cp_ptr.*);

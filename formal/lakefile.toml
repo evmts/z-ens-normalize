@@ -2,5 +2,8 @@ name = "ens-norm-formal"
 version = "0.1.0"
 defaultTargets = ["EnsNormFormal"]
 
+[leanOptions]
+warningAsError = true
+
 [[lean_lib]]
 name = "EnsNormFormal"

@@ -53,6 +53,7 @@ pub fn decodeNamedCodepoints(decoder: *Decoder, allocator: Allocator) !std.AutoH
 
     for (codepoints) |cp| {
         const name = try decoder.ReadString(allocator);
+        errdefer allocator.free(name);
         try map.put(@intCast(cp), name);
     }
 
@@ -94,15 +95,13 @@ pub fn decodeMapped(decoder: *Decoder, allocator: Allocator) !std.AutoHashMap(u2
 
         // Allocate matrix m[n][w]
         const matrix = try allocator.alloc([]u21, n);
-        errdefer {
-            for (matrix) |row| {
-                allocator.free(row);
-            }
-            allocator.free(matrix);
-        }
-
+        defer allocator.free(matrix);
+        var initialized: usize = 0;
+        var transferred: usize = 0;
+        defer for (matrix[transferred..initialized]) |row| allocator.free(row);
         for (matrix) |*row| {
             row.* = try allocator.alloc(u21, w_usize);
+            initialized += 1;
         }
 
         // Read transposed: for each column, read all rows
@@ -118,9 +117,8 @@ pub fn decodeMapped(decoder: *Decoder, allocator: Allocator) !std.AutoHashMap(u2
         // Store in map
         for (0..n) |i| {
             try map.put(@intCast(keys[i]), matrix[i]);
+            transferred += 1;
         }
-
-        allocator.free(matrix);
     }
 
     return map;
@@ -157,6 +155,7 @@ pub fn decodeGroups(decoder: *Decoder, allocator: Allocator) ![]Group {
             break;
         }
 
+        errdefer allocator.free(name);
         const bits = decoder.ReadUnsigned();
         const restricted = (bits & 1) != 0;
         const cm_whitelisted = (bits & 2) != 0;
@@ -164,10 +163,12 @@ pub fn decodeGroups(decoder: *Decoder, allocator: Allocator) ![]Group {
         const primary_ints = try decoder.ReadUnique(allocator);
         defer allocator.free(primary_ints);
         const primary = try RuneSet.fromInts(allocator, primary_ints);
+        errdefer primary.deinit(allocator);
 
         const secondary_ints = try decoder.ReadUnique(allocator);
         defer allocator.free(secondary_ints);
         const secondary = try RuneSet.fromInts(allocator, secondary_ints);
+        errdefer secondary.deinit(allocator);
 
         try groups.append(allocator, Group{
             .index = @intCast(groups.items.len),
@@ -221,6 +222,7 @@ fn decodeEmojisRecursive(decoder: *Decoder, allocator: Allocator, prev: []const 
     for (cps1) |cp| {
         // Build beautified: prev + cp
         const beautified = try allocator.alloc(u21, prev.len + 1);
+        errdefer allocator.free(beautified);
         if (prev.len > 0) {
             @memcpy(beautified[0..prev.len], prev);
         }
@@ -236,11 +238,8 @@ fn decodeEmojisRecursive(decoder: *Decoder, allocator: Allocator, prev: []const 
             }
         }
 
-        // If no FE0F was stripped, reuse beautified
-        const normalized = if (normalized_list.items.len == beautified.len)
-            try allocator.dupe(u21, beautified)
-        else
-            try normalized_list.toOwnedSlice(allocator);
+        const normalized = try normalized_list.toOwnedSlice(allocator);
+        errdefer allocator.free(normalized);
 
         try result.append(allocator, EmojiSequence{
             .normalized = normalized,
@@ -265,21 +264,12 @@ fn decodeEmojisRecursive(decoder: *Decoder, allocator: Allocator, prev: []const 
 
         // Recursive call
         const sub_emojis = try decodeEmojisRecursive(decoder, allocator, new_prev);
-        defer {
-            for (sub_emojis) |emoji| {
-                allocator.free(emoji.normalized);
-                allocator.free(emoji.beautified);
-            }
-            allocator.free(sub_emojis);
-        }
-
-        // Append all sub-emojis to result
-        for (sub_emojis) |emoji| {
-            try result.append(allocator, EmojiSequence{
-                .normalized = try allocator.dupe(u21, emoji.normalized),
-                .beautified = try allocator.dupe(u21, emoji.beautified),
-            });
-        }
+        defer allocator.free(sub_emojis);
+        errdefer for (sub_emojis) |emoji| {
+            allocator.free(emoji.normalized);
+            allocator.free(emoji.beautified);
+        };
+        try result.appendSlice(allocator, sub_emojis);
     }
 
     return try result.toOwnedSlice(allocator);
@@ -338,31 +328,21 @@ pub fn decodeWholes(
 
         if (confused_ints.len == 0) break;
 
-        const confused = try RuneSet.fromInts(allocator, confused_ints);
-        errdefer confused.deinit(allocator);
-
-        const valid_ints = try decoder.ReadUnique(allocator);
-        defer allocator.free(valid_ints);
-
-        const valid = try RuneSet.fromInts(allocator, valid_ints);
-        errdefer valid.deinit(allocator);
-
-        var complements_map = std.AutoHashMap(u21, []i32).init(allocator);
-        errdefer {
-            var iter = complements_map.valueIterator();
-            while (iter.next()) |value| {
-                allocator.free(value.*);
-            }
-            complements_map.deinit();
-        }
-
-        const whole = Whole{
-            .valid = valid,
-            .confused = confused,
-            .complements = complements_map,
+        // Reserve the owner slot before allocating its fields.
+        try wholes.ensureUnusedCapacity(allocator, 1);
+        const whole_ref = blk: {
+            const confused = try RuneSet.fromInts(allocator, confused_ints);
+            errdefer confused.deinit(allocator);
+            const valid_ints = try decoder.ReadUnique(allocator);
+            defer allocator.free(valid_ints);
+            const valid = try RuneSet.fromInts(allocator, valid_ints);
+            wholes.appendAssumeCapacity(.{
+                .valid = valid,
+                .confused = confused,
+                .complements = std.AutoHashMap(u21, []i32).init(allocator),
+            });
+            break :blk &wholes.items[wholes.items.len - 1];
         };
-
-        try wholes.append(allocator, whole);
 
         // Build complements map using extent algorithm
         var cover = std.AutoHashMap(*const Group, void).init(allocator);
@@ -380,8 +360,8 @@ pub fn decodeWholes(
         // Combine valid and confused codepoints
         var all_cps: std.ArrayListUnmanaged(u21) = .empty;
         defer all_cps.deinit(allocator);
-        try all_cps.appendSlice(allocator, valid.runes);
-        try all_cps.appendSlice(allocator, confused.runes);
+        try all_cps.appendSlice(allocator, whole_ref.valid.runes);
+        try all_cps.appendSlice(allocator, whole_ref.confused.runes);
 
         // For each codepoint, find which groups contain it and assign to extent
         for (all_cps.items) |cp| {
@@ -410,6 +390,7 @@ pub fn decodeWholes(
             // Create new extent if none found
             if (ext == null) {
                 const new_ext = try allocator.create(Extent);
+                errdefer allocator.destroy(new_ext);
                 new_ext.* = Extent{
                     .gs = std.AutoHashMap(*const Group, void).init(allocator),
                     .cps = std.AutoHashMap(u21, void).init(allocator),
@@ -443,17 +424,15 @@ pub fn decodeWholes(
             std.mem.sort(i32, comps.items, {}, comptime std.sort.asc(i32));
 
             // Store complement for each codepoint in this extent
-            const comps_copy = try comps.toOwnedSlice(allocator);
             var cps_iter = x.cps.keyIterator();
             while (cps_iter.next()) |cp| {
-                // Store reference to same array for all codepoints in extent
-                try wholes.items[wholes.items.len - 1].complements.put(cp.*, try allocator.dupe(i32, comps_copy));
+                const copy = try allocator.dupe(i32, comps.items);
+                errdefer allocator.free(copy);
+                try whole_ref.complements.put(cp.*, copy);
             }
-            allocator.free(comps_copy);
         }
 
         // Add to confusables map AFTER complements are populated
-        const whole_ref = &wholes.items[wholes.items.len - 1];
         for (whole_ref.confused.runes) |cp| {
             try confusables.put(cp, whole_ref.*);
         }
@@ -492,6 +471,8 @@ pub fn makeEmojiTree(emojis: []EmojiSequence, allocator: Allocator) !*EmojiNode 
         .emoji = null,
     };
 
+    errdefer freeEmojiTree(root, allocator);
+
     for (emojis) |*emoji| {
         // Start with just the root node
         var nodes: std.ArrayListUnmanaged(*EmojiNode) = .empty;
@@ -503,9 +484,10 @@ pub fn makeEmojiTree(emojis: []EmojiSequence, allocator: Allocator) !*EmojiNode 
             if (cp == FE0F) {
                 // FE0F creates duplicate branches
                 const current_len = nodes.items.len;
+                try nodes.ensureUnusedCapacity(allocator, current_len);
                 for (nodes.items[0..current_len]) |node| {
                     const new_node = try node.child(allocator, cp);
-                    try nodes.append(allocator, new_node);
+                    nodes.appendAssumeCapacity(new_node);
                 }
             } else {
                 // Non-FE0F updates existing branches in place
@@ -919,4 +901,84 @@ test "decodeEmojis loads emoji sequences" {
         }
     }
     try std.testing.expect(has_fe0f);
+}
+
+test "table builders unwind partially owned records on allocation failure" {
+    const Cases = struct {
+        fn stream(comptime values: []const u8) [(values.len + 1) / 2]u8 {
+            var bytes: [(values.len + 1) / 2]u8 = @splat(0);
+            for (values, 0..) |value, i| {
+                bytes[i / 2] |= @as(u8, @bitReverse(@as(u4, @intCast(value)))) << @intCast(4 * (i % 2));
+            }
+            return bytes;
+        }
+
+        fn decoder(bytes: []const u8) Decoder {
+            return .{ .buf = bytes, .pos = 0, .magic = &.{4}, .word = 0, .bit = 0 };
+        }
+
+        fn build(allocator: Allocator) !void {
+            // Two explicit keys and one consecutive run. Each mapped row has two columns.
+            const mapped_data = stream(&.{ 2, 2, 1, 0, 1, 5, 6, 2, 2, 2, 2, 2, 2, 2, 2, 0 });
+            var d = decoder(&mapped_data);
+            var mapped = try decodeMapped(&d, allocator);
+            defer {
+                var values = mapped.valueIterator();
+                while (values.next()) |row| allocator.free(row.*);
+                mapped.deinit();
+            }
+
+            const named_data = stream(&.{ 1, 1, 1, 4 });
+            d = decoder(&named_data);
+            var names = try decodeNamedCodepoints(&d, allocator);
+            defer {
+                var values = names.valueIterator();
+                while (values.next()) |name| allocator.free(name.*);
+                names.deinit();
+            }
+
+            const group_data = stream(&.{ 1, 4, 0, 1, 1, 0, 1, 2, 0, 0 });
+            d = decoder(&group_data);
+            const groups = try decodeGroups(&d, allocator);
+            defer {
+                for (groups) |g| {
+                    allocator.free(g.name);
+                    g.primary.deinit(allocator);
+                    g.secondary.deinit(allocator);
+                }
+                allocator.free(groups);
+            }
+
+            const whole_data = stream(&.{ 1, 1, 0, 1, 2, 0, 0, 0 });
+            d = decoder(&whole_data);
+            var tables = try decodeWholes(&d, groups, allocator);
+            defer {
+                tables.confusables.deinit();
+                for (tables.wholes) |*whole| {
+                    whole.valid.deinit(allocator);
+                    whole.confused.deinit(allocator);
+                    var values = whole.complements.valueIterator();
+                    while (values.next()) |value| allocator.free(value.*);
+                    whole.complements.deinit();
+                }
+                allocator.free(tables.wholes);
+            }
+
+            const emoji_data = stream(&.{ 1, 1, 1, 2, 1, 3, 0 });
+            d = decoder(&emoji_data);
+            const emojis = try decodeEmojis(&d, allocator);
+            defer {
+                for (emojis) |emoji| {
+                    allocator.free(emoji.normalized);
+                    allocator.free(emoji.beautified);
+                }
+                allocator.free(emojis);
+            }
+            const root = try makeEmojiTree(emojis, allocator);
+            defer freeEmojiTree(root, allocator);
+            try std.testing.expectEqual(@as(u32, 4), mapped.count());
+            try std.testing.expectEqual(@as(usize, 2), emojis.len);
+        }
+    };
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, Cases.build, .{});
 }

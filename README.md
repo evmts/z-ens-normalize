@@ -186,36 +186,32 @@ defer allocator.free(decomposed);
 
 ## Verification, Fuzzing & Benchmarks
 
-Run the same checks as CI from the repository root. The end-to-end tests require
-Node.js on your PATH; formal proofs require [Lean 4](https://leanprover.github.io/) (`lake`).
+The Cloudflare Linux verification run used the checked-in ENSIP-15 and Unicode fixtures. The Lean oracle compares the ASCII label rules with the compiled Zig WebAssembly implementation.
+
+| Gate | Verified coverage |
+| --- | --- |
+| Conformance | 38,613 ENSIP-15 cases and 40,068 NFC/NFD checks passed. |
+| Formal verification | Lean 4.35.0 audited 37 public theorems across 2 proof modules. The build treats warnings as errors. |
+| SMT | Z3 found no counterexample in 4 models covering Hangul, label-extension bounds and C/WASM buffer lengths. The runner checked 6 source pins and rejected a mutated allocation expression. |
+| Memory | 11 production source and ABI entries matched the ownership inventory in [MEMORY.md](MEMORY.md). Allocation-failure sweeps cover table construction, normalization and beautification. |
+| Fuzzing | The Zig/Lean differential run agreed on 8,200 ASCII names, including 1,981 rejections. Concurrent workers checked 8,192 UTF-8 mutations for normalization and beautification agreement. |
+| Benchmarks | 9 interleaved Zig workloads compare each result or error with its expected value. The harness reports p50, p95, p99 and IQR over 200 batches of 64 calls in release mode. A separate C executable checks 30,000 warm normalizations. |
+
+In the Zig 0.15.2 ReleaseSafe run, warm normalization of `Nick.ETH` took 960.5 ns at p50, 1,796.3 ns at p95 and 2,513.1 ns at p99, with an IQR of 395.5 ns. These timings include output validation and release.
+
+Run from the repository root with Zig, Lean, Node.js, Python and Z3 on the path.
 
 ```sh
 zig fmt --check build.zig build.zig.zon src tests
 zig build install c-lib wasm-all copy-test-data
-zig build test --summary all
-zig build fuzz --summary all
-zig build e2e --summary all
+zig build test fuzz e2e -Doptimize=ReleaseSafe --summary all
 zig build bench -Doptimize=ReleaseFast --summary all
 (cd formal && lake build)
+python3 formal/check_proofs.py
+python3 verify/smt/run_smt_suite.py --check --self-test
+python3 scripts/check-memory-audit.py
+node tests/lean_differential.mjs zig-out/bin/z_ens_normalize.wasm
 ```
-
-- **`zig build test`** — unit tests, concurrent singleton initialization test, and the
-  embedded ENSIP-15 (38,613 cases) and Unicode 17.0.0 NF (40,068 cases) conformance suites.
-- **`zig build fuzz`** — native `std.testing.fuzz` targets for ENSIP-15 and Unicode NF
-  (seeded adversarial corpus + continuous fuzzing with `zig build fuzz -- --fuzz`),
-  4,096 generated ENS/arbitrary-byte property checks (UTF-8 validity, dot-boundary preservation,
-  idempotence, beautify coherence), and `checkAllAllocationFailures` OOM cleanup checks.
-- **`zig build e2e`** — exercises the static library from C and the freestanding WebAssembly
-  module from Node.js, including result ownership and malformed input.
-- **`zig build bench -Doptimize=ReleaseFast`** — measures cold initialization, Zig ENSIP-15
-  (`normalize`/`beautify`) and Unicode `NF` (`nfc`/`nfd`) p50/p95/p99 latency and ops/sec across
-  ASCII, multi-label, combining marks, mixed emoji, and invalid inputs, plus C ABI throughput.
-- **`(cd formal && lake build)`** — machine-checked Lean 4 proofs (`formal/EnsNormFormal.lean`,
-  0 `sorry`, 0 custom axioms) verifying dot-splitting/joining bijection, ASCII lowercasing &
-  separator preservation, leading-underscore/label-extension/fenced automata, compositional
-  pipeline idempotence, all 11,172 Hangul algorithmic roundtrips, and script-group intersection
-  soundness.
-- **`zig build copy-test-data`** — installs the checked-in fixtures to `zig-out/test-data/`.
 
 See [docs/architecture.md](docs/architecture.md) for the full pipeline, NFC/NFD, C ABI, and
 WebAssembly design, and [AGENTS.md](AGENTS.md) for contributor/agent conventions.
@@ -627,7 +623,7 @@ Contributions are welcome! This implementation aims to maintain 100% compatibili
 
 ### Development Guidelines
 
-1. Run the checks listed in [Testing](#testing) before submitting a pull request.
+1. Run the checks listed in [Verification, Fuzzing & Benchmarks](#verification-fuzzing--benchmarks) before submitting a pull request.
 2. Follow Zig style conventions
 3. Add tests for new functionality
 4. Update documentation as needed

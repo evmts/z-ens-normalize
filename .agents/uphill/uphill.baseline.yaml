@@ -1,0 +1,5 @@
+verification:
+  memory-audit:
+    "*": { baseline: pass }
+  smt-models:
+    "*": { baseline: pass }

@@ -106,6 +106,7 @@ pub const Decoder = struct {
     /// Read an array of unique integers with an optimized encoding for consecutive runs.
     pub fn ReadUnique(self: *Decoder, allocator: Allocator) ![]i32 {
         const v = try self.ReadSortedAscending(self.ReadUnsigned(), allocator);
+        errdefer allocator.free(v);
         const n = self.ReadUnsigned();
 
         if (n > 0) {

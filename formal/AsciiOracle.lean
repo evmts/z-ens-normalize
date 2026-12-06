@@ -1,0 +1,14 @@
+import EnsNormFormal
+
+/-- Compare the ASCII submodel with the implementation on one name per line.
+    Prefix successful outputs to distinguish the empty name from rejection. -/
+def main : IO Unit := do
+  let input ← IO.getStdin
+  let output ← IO.getStdout
+  repeat
+    let line ← input.getLine
+    if line.isEmpty then break
+    let chars := (line.dropEnd 1).toString.toList.map Char.toNat
+    match EnsNormFormal.normalizeAsciiName chars with
+    | none => output.putStrLn "-"
+    | some cps => output.putStrLn ("+" ++ String.ofList (cps.map Char.ofNat))

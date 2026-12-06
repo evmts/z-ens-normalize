@@ -14,7 +14,7 @@ Zero-dependency Zig implementation of [ENSIP-15](https://docs.ens.domains/ensip/
   - Avoid `std.fs.cwd()` / `std.once` / `std.time.Timer` (changed/removed across 0.15 -> 0.17); use embedded `@embedFile`, atomic guards, and `std.c.clock_gettime` where libc is linked.
   - Guard `std.testing.fuzz` callbacks with `@hasDecl(std.testing, "Smith")` so both pre-0.17 (`[]const u8`) and 0.17+ (`*std.testing.Smith`) APIs compile cleanly.
   - Format with `zig fmt` and verify with `zig fmt --check build.zig build.zig.zon src tests` (CI checks formatting on Zig 0.15.1).
-- **Lean 4**: Formal proofs live in `formal/` pinned via `formal/lean-toolchain` (`leanprover/lean4:v4.32.0`). Zero `sorry` and zero custom axioms are permitted.
+- **Lean 4**: Formal proofs live in `formal/` pinned via `formal/lean-toolchain` (`leanprover/lean4:v4.35.0`). Zero `sorry` and zero custom axioms are permitted.
 - **Node.js**: Required for `zig build e2e` (`tests/wasm_test.mjs`) and `examples/example_node.mjs`.
 
 ## Verification Commands

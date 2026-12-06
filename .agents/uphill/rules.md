@@ -1,0 +1,1 @@
+Run Uphill with Z3 and Python on the path. Review ownership and cleanup for each changed memory operation. For a changed model pin, compare the SMT expression with the production operation and run the mutation test before updating the digest.

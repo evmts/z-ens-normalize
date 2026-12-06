@@ -94,6 +94,7 @@ pub const EmojiNode = struct {
 
         const result = try self.children.?.getOrPut(cp);
         if (!result.found_existing) {
+            errdefer _ = self.children.?.remove(cp);
             const new_node = try allocator.create(EmojiNode);
             new_node.* = EmojiNode{
                 .children = null,

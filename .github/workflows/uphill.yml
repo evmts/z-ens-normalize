@@ -1,0 +1,15 @@
+name: Uphill
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  uphill:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y z3
+      - uses: wevm/uphill@v0.0.14
+        with:
+          comment: 'false'
+          compare: ''
+          args: --require-targets --require-baseline

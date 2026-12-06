@@ -1,0 +1,12 @@
+name: Verify memory and SMT models
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y z3
+      - run: python3 scripts/check-memory-audit.py
+      - run: python3 verify/smt/run_smt_suite.py --check --self-test

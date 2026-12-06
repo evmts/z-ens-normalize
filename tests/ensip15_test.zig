@@ -79,6 +79,15 @@ fn toHexSequence(allocator: Allocator, s: []const u8) ![]u8 {
     return result.toOwnedSlice(allocator);
 }
 
+fn printCodepoints(allocator: Allocator, label: []const u8, input: []const u8) void {
+    const hex = toHexSequence(allocator, input) catch {
+        std.debug.print("{s} codepoints unavailable\n", .{label});
+        return;
+    };
+    defer allocator.free(hex);
+    std.debug.print("{s} codepoints: {s}\n", .{ label, hex });
+}
+
 /// Print test failure with detailed context
 fn printTestFailure(
     allocator: Allocator,
@@ -94,23 +103,17 @@ fn printTestFailure(
         std.debug.print("Comment: {s}\n", .{comment});
     }
 
-    const input_hex = toHexSequence(allocator, test_case.name) catch "<encoding error>";
-    defer allocator.free(input_hex);
-    std.debug.print("Input codepoints: {s}\n", .{input_hex});
+    printCodepoints(allocator, "Input", test_case.name);
 
     std.debug.print("\nExpected: \"{s}\"\n", .{expected});
-    const expected_hex = toHexSequence(allocator, expected) catch "<encoding error>";
-    defer allocator.free(expected_hex);
-    std.debug.print("Expected codepoints: {s}\n", .{expected_hex});
+    printCodepoints(allocator, "Expected", expected);
 
     std.debug.print("\nError: {s}\n", .{error_msg});
 
     // Print what we got (if it's a string)
     if (@TypeOf(got) == []const u8 or @TypeOf(got) == []u8) {
         std.debug.print("Got: \"{s}\"\n", .{got});
-        const got_hex = toHexSequence(allocator, got) catch "<encoding error>";
-        defer allocator.free(got_hex);
-        std.debug.print("Got codepoints: {s}\n", .{got_hex});
+        printCodepoints(allocator, "Got", got);
     }
 
     std.debug.print("====================\n\n", .{});
@@ -165,12 +168,7 @@ test "ENSIP15 normalization test suite" {
     for (test_cases[1..], 0..) |test_case, idx| {
         total_tests += 1;
 
-        // Determine expected output
-        // If norm is null or empty, expected output equals input (idempotent)
-        const expected = if (test_case.norm) |norm|
-            (if (norm.len == 0) test_case.name else norm)
-        else
-            test_case.name;
+        const expected = test_case.norm orelse test_case.name;
 
         const result = ensip15.normalize(allocator, test_case.name);
 
@@ -194,6 +192,7 @@ test "ENSIP15 normalization test suite" {
                 // Continue testing other cases rather than stopping
                 continue;
             } else |err| {
+                if (err == error.OutOfMemory) return err;
                 // Expected failure - test passed
                 passed_tests += 1;
                 if (idx < 10) { // Only print first few successes

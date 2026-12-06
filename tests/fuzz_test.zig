@@ -258,3 +258,62 @@ fn invalidNameWithAllocator(test_allocator: std.mem.Allocator) !void {
 test "truncated UTF-8 returns a validation error" {
     try std.testing.expectError(error.InvalidUtf8, ens.normalize(allocator, "a\xe2\x82"));
 }
+
+const HavocWorker = struct {
+    seed: u64,
+    failure: ?anyerror = null,
+    completed: usize = 0,
+
+    fn run(worker: *HavocWorker) void {
+        var prng = std.Random.DefaultPrng.init(worker.seed);
+        const random = prng.random();
+        var bytes: [128]u8 = undefined;
+        for (0..2048) |_| {
+            const seed = seed_corpus[random.uintLessThan(usize, seed_corpus.len)];
+            @memcpy(bytes[0..seed.len], seed);
+            const index = random.uintLessThan(usize, seed.len + 1);
+            bytes[index] = random.int(u8);
+            checkName(bytes[0..@max(index + 1, seed.len)]) catch |err| {
+                worker.failure = err;
+                return;
+            };
+            worker.completed += 1;
+        }
+    }
+};
+
+test "concurrent seeded UTF-8 mutations" {
+    var workers: [4]HavocWorker = undefined;
+    var threads: [workers.len]std.Thread = undefined;
+    var spawned: usize = 0;
+    errdefer for (threads[0..spawned]) |thread| thread.join();
+    for (&workers, &threads, 0..) |*worker, *thread, i| {
+        worker.* = .{ .seed = 0x454e5300 + i };
+        thread.* = try std.Thread.spawn(.{}, HavocWorker.run, .{worker});
+        spawned += 1;
+    }
+    for (threads) |thread| thread.join();
+    spawned = 0;
+    var completed: usize = 0;
+    for (workers) |worker| {
+        if (worker.failure) |err| return err;
+        completed += worker.completed;
+    }
+    try std.testing.expectEqual(@as(usize, 8192), completed);
+    std.debug.print("Concurrent ENS mutation vectors: {d}\n", .{completed});
+}
+
+fn nfWithAllocator(test_allocator: std.mem.Allocator, nf: *const ens.NF) !void {
+    const cps = [_]u21{ 0xAC01, 0x00E9, 0x0323, 0x0301 };
+    const decomposed = try nf.nfd(test_allocator, &cps);
+    defer test_allocator.free(decomposed);
+    const composed = try nf.nfc(test_allocator, decomposed);
+    defer test_allocator.free(composed);
+    try std.testing.expectEqual(@as(u21, 0xAC01), composed[0]);
+}
+
+test "Hangul and combining-mark normalization unwind on every allocation failure" {
+    var nf = try ens.NF.init(allocator);
+    defer nf.deinit(allocator);
+    try std.testing.checkAllAllocationFailures(allocator, nfWithAllocator, .{&nf});
+}

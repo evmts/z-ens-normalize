@@ -136,10 +136,12 @@ pub const NF = struct {
 
             // Build decomps map: cp -> [cpB, cpA] (Note: B comes first!)
             const decomp = try allocator.alloc(u21, 2);
-            errdefer allocator.free(decomp);
             decomp[0] = cpB;
             decomp[1] = cpA;
-            try decomps.put(cp_u21, decomp);
+            decomps.put(cp_u21, decomp) catch |err| {
+                allocator.free(decomp);
+                return err;
+            };
 
             // Build recomps map (only if not excluded)
             if (!exclusions.contains(cp_u21)) {

@@ -15,6 +15,7 @@ const BenchStats = struct {
     p50_ns: f64,
     p95_ns: f64,
     p99_ns: f64,
+    iqr_ns: f64,
     mean_ns: f64,
     ops_per_sec: f64,
 };
@@ -39,6 +40,7 @@ fn computeStats(name: []const u8, batch: usize, sample_ns: []u64) BenchStats {
         .p50_ns = p50_ns,
         .p95_ns = p95_ns,
         .p99_ns = p99_ns,
+        .iqr_ns = @as(f64, @floatFromInt(sample_ns[n * 3 / 4] - sample_ns[n / 4])) / batch_f,
         .mean_ns = mean_ns,
         .ops_per_sec = ops_per_sec,
     };
@@ -46,114 +48,49 @@ fn computeStats(name: []const u8, batch: usize, sample_ns: []u64) BenchStats {
 
 fn printStats(s: BenchStats) void {
     std.debug.print(
-        "{s:<28} p50={d:>9.1} ns  p95={d:>9.1} ns  p99={d:>9.1} ns  mean={d:>9.1} ns  {d:>10.0} ops/s\n",
-        .{ s.name, s.p50_ns, s.p95_ns, s.p99_ns, s.mean_ns, s.ops_per_sec },
+        "{s:<28} p50={d:>9.1} ns  p95={d:>9.1} ns  p99={d:>9.1} ns  IQR={d:>9.1} ns  mean={d:>9.1} ns  {d:>10.0} ops/s\n",
+        .{ s.name, s.p50_ns, s.p95_ns, s.p99_ns, s.iqr_ns, s.mean_ns, s.ops_per_sec },
     );
 }
 
-fn benchNormalize(
-    allocator: std.mem.Allocator,
+const NameCase = struct {
     name: []const u8,
     input: []const u8,
-    expect_valid: bool,
-    warmup: usize,
-    samples: usize,
-    batch: usize,
-) !BenchStats {
-    for (0..warmup) |_| {
-        if (ens.normalize(allocator, input)) |out| {
-            std.mem.doNotOptimizeAway(out.ptr);
-            allocator.free(out);
-        } else |_| {}
-    }
+    expected: anyerror![]const u8,
+    beautify: bool = false,
+};
 
-    const timings = try allocator.alloc(u64, samples);
-    defer allocator.free(timings);
+const names = [_]NameCase{
+    .{ .name = "normalize/ascii-short", .input = "Nick.ETH", .expected = "nick.eth" },
+    .{ .name = "normalize/ascii-multilabel", .input = "Sub.Domain.Vitalik.ETH", .expected = "sub.domain.vitalik.eth" },
+    .{ .name = "normalize/unicode-combining", .input = "Cafe\u{0301}.ETH", .expected = "café.eth" },
+    .{ .name = "normalize/emoji-mixed", .input = "🚀RaFFY🏴‍☠️.ETH", .expected = "🚀raffy🏴‍☠.eth" },
+    .{ .name = "normalize/invalid-ext", .input = "ab--invalid.eth", .expected = error.InvalidLabelExtension },
+    .{ .name = "normalize/invalid-utf8", .input = "a\x80\xff.eth", .expected = error.InvalidUtf8 },
+    .{ .name = "beautify/emoji-greek", .input = "🏴‍☠.ξ.eth", .expected = "🏴‍☠️.Ξ.eth", .beautify = true },
+};
+const decomposed = [_]u21{ 'C', 'a', 'f', 'e', 0x0301, 0x1100, 0x1161, 0x11A8, 'o', 0x0308 };
+const composed = [_]u21{ 'C', 'a', 'f', 0x00E9, 0xAC01, 0x00F6 };
+const forms = [_][]const u8{ "nf/nfc-decomposed", "nf/nfd-composed" };
 
-    for (timings) |*slot| {
-        const t0 = nowNs();
-        for (0..batch) |_| {
-            if (ens.normalize(allocator, input)) |out| {
-                if (!expect_valid) return error.UnexpectedValidName;
-                std.mem.doNotOptimizeAway(out.ptr);
-                allocator.free(out);
-            } else |err| {
-                if (expect_valid) return err;
-                std.mem.doNotOptimizeAway(err);
-            }
+fn runCase(allocator: std.mem.Allocator, nf: *const ens.NF, index: usize) !void {
+    if (index < names.len) {
+        const case = names[index];
+        const result = if (case.beautify) ens.beautify(allocator, case.input) else ens.normalize(allocator, case.input);
+        if (result) |out| {
+            defer allocator.free(out);
+            const expected = try case.expected;
+            if (!std.mem.eql(u8, out, expected)) return error.BenchmarkValidationFailed;
+        } else |err| {
+            if (case.expected) |_| return err else |expected| if (err != expected) return err;
         }
-        slot.* = nowNs() - t0;
+    } else {
+        const nfc = index == names.len;
+        const out = if (nfc) try nf.nfc(allocator, &decomposed) else try nf.nfd(allocator, &composed);
+        defer allocator.free(out);
+        const expected: []const u21 = if (nfc) &composed else &decomposed;
+        if (!std.mem.eql(u21, out, expected)) return error.BenchmarkValidationFailed;
     }
-
-    return computeStats(name, batch, timings);
-}
-
-fn benchBeautify(
-    allocator: std.mem.Allocator,
-    name: []const u8,
-    input: []const u8,
-    warmup: usize,
-    samples: usize,
-    batch: usize,
-) !BenchStats {
-    for (0..warmup) |_| {
-        const out = try ens.beautify(allocator, input);
-        std.mem.doNotOptimizeAway(out.ptr);
-        allocator.free(out);
-    }
-
-    const timings = try allocator.alloc(u64, samples);
-    defer allocator.free(timings);
-
-    for (timings) |*slot| {
-        const t0 = nowNs();
-        for (0..batch) |_| {
-            const out = try ens.beautify(allocator, input);
-            std.mem.doNotOptimizeAway(out.ptr);
-            allocator.free(out);
-        }
-        slot.* = nowNs() - t0;
-    }
-
-    return computeStats(name, batch, timings);
-}
-
-fn benchNF(
-    allocator: std.mem.Allocator,
-    nf: *const ens.NF,
-    name: []const u8,
-    cps: []const u21,
-    comptime mode: enum { nfc, nfd },
-    warmup: usize,
-    samples: usize,
-    batch: usize,
-) !BenchStats {
-    for (0..warmup) |_| {
-        const out = switch (mode) {
-            .nfc => try nf.nfc(allocator, cps),
-            .nfd => try nf.nfd(allocator, cps),
-        };
-        std.mem.doNotOptimizeAway(out.ptr);
-        allocator.free(out);
-    }
-
-    const timings = try allocator.alloc(u64, samples);
-    defer allocator.free(timings);
-
-    for (timings) |*slot| {
-        const t0 = nowNs();
-        for (0..batch) |_| {
-            const out = switch (mode) {
-                .nfc => try nf.nfc(allocator, cps),
-                .nfd => try nf.nfd(allocator, cps),
-            };
-            std.mem.doNotOptimizeAway(out.ptr);
-            allocator.free(out);
-        }
-        slot.* = nowNs() - t0;
-    }
-
-    return computeStats(name, batch, timings);
 }
 
 pub fn main() !void {
@@ -180,20 +117,21 @@ pub fn main() !void {
     );
     std.debug.print("Cold first-call init + normalize: {d:.2} ms\n", .{@as(f64, @floatFromInt(cold_ns)) / 1e6});
 
-    const decomposed_cps = [_]u21{ 'C', 'a', 'f', 'e', 0x0301, 0x1100, 0x1161, 0x11A8, 'o', 0x0308 };
-    const composed_cps = [_]u21{ 'C', 'a', 'f', 0x00E9, 0xAC01, 0x00F6 };
-
-    const results = [_]BenchStats{
-        try benchNormalize(allocator, "normalize/ascii-short", "Nick.ETH", true, warmup, samples, batch),
-        try benchNormalize(allocator, "normalize/ascii-multilabel", "Sub.Domain.Vitalik.ETH", true, warmup, samples, batch),
-        try benchNormalize(allocator, "normalize/unicode-combining", "Cafe\u{0301}.ETH", true, warmup, samples, batch),
-        try benchNormalize(allocator, "normalize/emoji-mixed", "🚀RaFFY🏴‍☠️.ETH", true, warmup, samples, batch),
-        try benchNormalize(allocator, "normalize/invalid-ext", "ab--invalid.eth", false, warmup, samples, batch),
-        try benchNormalize(allocator, "normalize/invalid-utf8", "a\x80\xff.eth", false, warmup, samples, batch),
-        try benchBeautify(allocator, "beautify/emoji-greek", "🏴‍☠.ξ.eth", warmup, samples, batch),
-        try benchNF(allocator, &nf, "nf/nfc-decomposed", &decomposed_cps, .nfc, warmup, samples, batch),
-        try benchNF(allocator, &nf, "nf/nfd-composed", &composed_cps, .nfd, warmup, samples, batch),
-    };
-
-    for (results) |r| printStats(r);
+    const cases = names.len + forms.len;
+    var timings: [cases][samples]u64 = undefined;
+    for (0..warmup) |_| {
+        for (0..cases) |index| try runCase(allocator, &nf, index);
+    }
+    for (0..samples) |round| {
+        for (0..cases) |offset| {
+            const index = (round + offset) % cases;
+            const start = nowNs();
+            for (0..batch) |_| try runCase(allocator, &nf, index);
+            timings[index][round] = nowNs() - start;
+        }
+    }
+    for (&timings, 0..) |*series, index| {
+        const name = if (index < names.len) names[index].name else forms[index - names.len];
+        printStats(computeStats(name, batch, series));
+    }
 }

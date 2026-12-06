@@ -1,0 +1,8 @@
+verification:
+  title: Normalization verification
+  description: Check the production ownership inventory and solve source-pinned normalization models.
+  run: python3 .agents/uphill/metrics.py
+  memory-audit:
+    description: Every production memory operation must match its reviewed inventory.
+  smt-models:
+    description: All pinned models must pass and reject the allocation mutation.

@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "score": 100,
+  "categories": [
+    {
+      "name": "verification",
+      "title": "Normalization verification",
+      "subject": null,
+      "description": "Check the production ownership inventory and solve source-pinned normalization models.",
+      "score": 100,
+      "rounds": 1,
+      "metrics": [
+        {
+          "name": "memory-audit",
+          "title": "Memory audit",
+          "description": "Every production memory operation must match its reviewed inventory.",
+          "kind": "check",
+          "unit": null,
+          "value": 1,
+          "item": null,
+          "score": 100,
+          "target": null,
+          "default": null,
+          "note": null,
+          "better": "lower",
+          "weight": 1,
+          "rollup": null,
+          "items": [
+            {
+              "name": "scripts/check-memory-audit.py",
+              "value": true,
+              "target": null,
+              "note": null
+            }
+          ]
+        },
+        {
+          "name": "smt-models",
+          "title": "Smt models",
+          "description": "All pinned models must pass and reject the allocation mutation.",
+          "kind": "check",
+          "unit": null,
+          "value": 1,
+          "item": null,
+          "score": 100,
+          "target": null,
+          "default": null,
+          "note": null,
+          "better": "lower",
+          "weight": 1,
+          "rollup": null,
+          "items": [
+            {
+              "name": "verify/smt/run_smt_suite.py",
+              "value": true,
+              "target": null,
+              "note": null
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "opportunities": [],
+  "changes": [],
+  "comparison": null
+}

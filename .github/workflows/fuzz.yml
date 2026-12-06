@@ -1,0 +1,17 @@
+name: Normalization fuzz campaign
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
+permissions:
+  contents: read
+jobs:
+  campaign:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+      - run: zig build fuzz -Doptimize=ReleaseSafe --summary all
+      - run: zig build fuzz --fuzz=10000 -Doptimize=ReleaseSafe --summary all
