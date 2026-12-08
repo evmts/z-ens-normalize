@@ -39,6 +39,18 @@ const ens = b.dependency("z_ens_normalize", .{
 exe.root_module.addImport("z_ens_normalize", ens.module("z_ens_normalize"));
 ```
 
+## Use from a coding agent
+
+[`skills/z-ens-normalize/SKILL.md`](skills/z-ens-normalize/SKILL.md) teaches a coding agent when to normalize an ENS name, how to call the library from Zig, C and WebAssembly, and what each error means. Install it into Claude Code, Codex, Cursor or any agent the [skills CLI](https://github.com/vercel-labs/skills) supports:
+
+```sh
+npx skills add evmts/z-ens-normalize
+```
+
+The skill also ships in the Zig package, at `skills/z-ens-normalize/SKILL.md` under the fetched dependency. There is no MCP server and no command-line tool: the library is two pure functions, and an agent uses it by writing code that calls them.
+
+`zig build skill` builds and runs the two examples the skill shows (`examples/example.zig` and `examples/minimal.c`) and fails when their output, the error table or a C symbol in the skill differs from the code. `zig build e2e` includes it.
+
 ## Quick Start
 
 ```zig
@@ -464,6 +476,7 @@ zig build --summary all
 zig build              # Default library
 zig build test         # Run tests
 zig build c-lib        # C FFI library
+zig build skill        # Agent skill examples and tables
 zig build wasm         # WebAssembly (freestanding)
 zig build wasi         # WebAssembly (WASI)
 zig build wasm-all     # All WASM variants
@@ -512,7 +525,12 @@ z-ens-normalize/
 │       └── runeset.zig       # Efficient rune set
 ├── include/
 │   └── z_ens_normalize.h     # C API header
+├── skills/
+│   └── z-ens-normalize/
+│       └── SKILL.md          # Agent skill (Zig, C, WASM usage and errors)
 ├── examples/
+│   ├── example.zig           # Zig example shown in the agent skill
+│   ├── minimal.c             # C example shown in the agent skill
 │   ├── example.c             # C API example
 │   ├── example.html          # Browser WASM example
 │   └── example_node.mjs      # Node.js WASM example
@@ -524,6 +542,7 @@ z-ens-normalize/
 │   ├── bench.zig             # Zig ENSIP-15 & NF throughput/latency benchmarks
 │   ├── c_api_test.c          # C ABI integration tests
 │   ├── wasm_test.mjs         # Node.js freestanding WASM integration tests
+│   ├── skill_test.mjs        # Runs the agent skill's examples and checks its tables
 │   └── benchmark.c           # C ABI cold/warm latency benchmark
 ├── formal/
 │   ├── EnsNormFormal.lean    # Lean 4 proofs (0 sorry, 0 custom axioms)

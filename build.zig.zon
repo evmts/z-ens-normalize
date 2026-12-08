@@ -75,6 +75,8 @@
         "build.zig.zon",
         "src",
         "include",
+        "examples",
+        "skills",
         "tests",
         "test-data",
         "LICENSE",

@@ -207,6 +207,23 @@ pub fn build(b: *std.Build) void {
     e2e_step.dependOn(&b.addRunArtifact(c_api_test).step);
     e2e_step.dependOn(&wasm_test.step);
 
+    // The agent skill shows examples/example.zig and examples/minimal.c with
+    // their output. Build and run both, then compare them to the skill.
+    const skill_zig_mod = b.createModule(.{
+        .root_source_file = b.path("examples/example.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    skill_zig_mod.addImport("z_ens_normalize", mod);
+    const skill_zig = b.addExecutable(.{ .name = "skill-example", .root_module = skill_zig_mod });
+    const skill_c = addCProgram(b, "skill-example-c", "examples/minimal.c", c_lib);
+    const skill_test = b.addSystemCommand(&.{ "node", "tests/skill_test.mjs" });
+    skill_test.addArtifactArg(skill_zig);
+    skill_test.addArtifactArg(skill_c);
+    const skill_step = b.step("skill", "Run the agent skill's examples and check its tables");
+    skill_step.dependOn(&skill_test.step);
+    e2e_step.dependOn(&skill_test.step);
+
     const zig_bench_mod = b.createModule(.{
         .root_source_file = b.path("tests/bench.zig"),
         .target = target,

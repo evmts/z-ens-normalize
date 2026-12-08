@@ -49,5 +49,6 @@ For fast local iteration on the 78,681 conformance fixtures, pass `-Doptimize=Re
 - `src/nf/` — Unicode 17.0.0 NFC/NFD normalizer and `nf.bin`.
 - `src/util/` — Bit-packed `Decoder` and sorted-slice `RuneSet`.
 - `tests/` — Conformance (`ensip15_test.zig`, `nf_test.zig`), concurrency (`init_test.zig`), native fuzzing & OOM (`fuzz_test.zig`), benchmarks (`bench.zig`, `benchmark.c`), and C/WASM e2e (`c_api_test.c`, `wasm_test.mjs`).
+- `skills/z-ens-normalize/SKILL.md` — Agent skill. It shows `examples/example.zig` and `examples/minimal.c` unchanged with their output; `zig build skill` (`tests/skill_test.mjs`, part of `zig build e2e`) fails when the skill, the examples, the `Error` set or the header disagree. Edit the example file and the skill together.
 - `formal/` — Lean 4 formal specification (`EnsNormFormal.lean`).
 - `docs/architecture.md` — Deep-dive pipeline, NFC/NFD, C ABI, WASM, and formal verification architecture.
