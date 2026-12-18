@@ -22,7 +22,7 @@ jobs:
           version: ${{ matrix.zig }}
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '26.15.1'
       - name: Check formatting
         if: matrix.zig == '0.15.1'
         run: zig fmt --check build.zig build.zig.zon src tests
@@ -43,7 +43,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '26.15.1'
       # Zig 0.15 cannot link its build runner with the newer macOS SDK.
       - name: Select the macOS 15 SDK
         run: echo "DEVELOPER_DIR=/Applications/Xcode_16.4.app/Contents/Developer" >> "$GITHUB_ENV"
