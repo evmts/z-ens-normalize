@@ -5,16 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>z-ens-normalize WebAssembly Example</title>
     <style>
+        * { box-sizing: border-box; }
         body {
+            color: #192d40;
+            overflow-wrap: anywhere;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             max-width: 800px;
-            margin: 50px auto;
+            margin: clamp(0px, 5vw, 50px) auto;
             padding: 20px;
             line-height: 1.6;
         }
-        h1 { color: #333; }
+        h1 { font-size: clamp(1.65rem, 5vw, 2.25rem); line-height: 1.2; }
+        h2 { font-size: 1.2rem; margin-top: 0; }
         .container {
-            background: #f5f5f5;
+            background: #f1f5f9;
             padding: 20px;
             border-radius: 8px;
             margin: 20px 0;
@@ -23,34 +27,41 @@
             width: 100%;
             padding: 10px;
             font-size: 16px;
-            border: 1px solid #ccc;
+            border: 1px solid #667b90;
             border-radius: 4px;
             margin: 10px 0;
         }
         button {
-            background: #007bff;
+            background: #075aba;
             color: white;
             border: none;
             padding: 10px 20px;
             font-size: 16px;
             border-radius: 4px;
             cursor: pointer;
-            margin-right: 10px;
+            min-height: 44px;
+            flex: 1;
         }
-        button:hover { background: #0056b3; }
+        button:enabled:hover { background: #004187; }
+        button:disabled { cursor: wait; background: #566675; }
+        .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+        :is(button, input):focus-visible { outline: 3px solid #075aba; outline-offset: 3px; }
+        @media (prefers-reduced-motion: no-preference) {
+            button { transition: background-color 140ms; }
+        }
         .result {
             margin: 20px 0;
             padding: 15px;
             background: white;
             border-radius: 4px;
-            border-left: 4px solid #007bff;
+            border-left: 4px solid #075aba;
         }
         .error {
-            border-left-color: #dc3545;
-            color: #dc3545;
+            border-left-color: #af2237;
+            color: #af2237;
         }
         .success {
-            border-left-color: #28a745;
+            border-left-color: #18703a;
         }
         code {
             background: #e9ecef;
@@ -67,18 +78,19 @@
 <body>
     <h1>🦎 z-ens-normalize WebAssembly Demo</h1>
 
-    <div id="status">Loading WebAssembly module...</div>
+    <div id="status" role="status">Loading WebAssembly module...</div>
 
     <div class="container">
         <h2>Try ENS Name Normalization</h2>
-        <input type="text" id="nameInput" placeholder="Enter an ENS name (e.g., Nick.ETH)" value="Nick.ETH">
-        <div>
-            <button onclick="normalizeInput()">Normalize</button>
-            <button onclick="beautifyInput()">Beautify</button>
+        <label for="nameInput">ENS name</label>
+        <input autocapitalize="none" spellcheck="false" type="text" id="nameInput" placeholder="Enter an ENS name (e.g., Nick.ETH)" value="Nick.ETH">
+        <div class="actions">
+            <button disabled id="normalize">Normalize</button>
+            <button disabled id="beautify">Beautify</button>
         </div>
     </div>
 
-    <div id="output"></div>
+    <div id="output" role="status" aria-atomic="true"></div>
 
     <div class="container">
         <h2>Example Names to Try</h2>
@@ -183,15 +195,20 @@
                 instance.exports.zens_init();
 
                 document.getElementById('status').textContent = 'WebAssembly module loaded successfully! ✓';
-                document.getElementById('status').style.color = '#28a745';
+                document.getElementById('status').style.color = '#18703a';
 
-                // Make functions globally available
-                window.normalizeInput = normalizeInput;
-                window.beautifyInput = beautifyInput;
+                const normalize = document.getElementById('normalize');
+                const beautify = document.getElementById('beautify');
+                normalize.addEventListener('click', normalizeInput);
+                beautify.addEventListener('click', beautifyInput);
+                normalize.disabled = beautify.disabled = false;
+                document.getElementById('nameInput').addEventListener('keydown', event => {
+                    if (event.key === 'Enter' && !event.isComposing) normalizeInput();
+                });
 
             } catch (err) {
                 document.getElementById('status').textContent = 'Error loading WebAssembly: ' + err.message;
-                document.getElementById('status').style.color = '#dc3545';
+                document.getElementById('status').style.color = '#af2237';
                 console.error(err);
             }
         }
