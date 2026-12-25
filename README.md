@@ -350,6 +350,7 @@ zig build wasm
 # Build with WASI support
 zig build wasi
 # Output: zig-out/bin/z_ens_normalize_wasi.wasm
+# Add -Doptimize=ReleaseSmall or ReleaseFast for a module without WASI imports
 
 # Build both
 zig build wasm-all
