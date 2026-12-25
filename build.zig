@@ -201,8 +201,21 @@ pub fn build(b: *std.Build) void {
     fuzz_step.dependOn(&b.addRunArtifact(fuzz_tests).step);
 
     const c_api_test = addCProgram(b, "c-api-test", "tests/c_api_test.c", c_lib);
+    // The WASI module needs no host functions in release builds. Build one here
+    // whatever -Doptimize is, so the test below always checks that.
+    const wasi_release = b.addExecutable(.{
+        .name = "z_ens_normalize_wasi_release",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/root_c.zig"),
+            .target = wasi_target,
+            .optimize = .ReleaseSmall,
+        }),
+    });
+    wasi_release.entry = .disabled;
+    wasi_release.rdynamic = true;
     const wasm_test = b.addSystemCommand(&.{ "node", "tests/wasm_test.mjs" });
     wasm_test.addFileArg(wasm_lib.getEmittedBin());
+    wasm_test.addFileArg(wasi_release.getEmittedBin());
     const e2e_step = b.step("e2e", "Run the C ABI and Node.js WebAssembly integration tests");
     e2e_step.dependOn(&b.addRunArtifact(c_api_test).step);
     e2e_step.dependOn(&wasm_test.step);

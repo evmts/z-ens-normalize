@@ -15,6 +15,30 @@ const use_wasm_allocator = builtin.target.cpu.arch.isWasm() and
 const use_smp_allocator = !use_wasm_allocator and builtin.mode != @TypeOf(builtin.mode).Debug and
     !builtin.single_threaded;
 
+// The default panic handler symbolizes a stack trace, which links the DWARF and
+// object-file readers and, since Zig 0.16, every std.Io.Threaded operation. In a
+// C program that means sockets, fork/exec and file deletion; in the WASI module
+// it means 27 host imports. Name normalization uses none of them. ReleaseFast
+// and ReleaseSmall compile the safety checks out, so they only print the
+// message. Debug and ReleaseSafe keep the default handler and its traces.
+const use_minimal_panic = builtin.os.tag != .windows and switch (builtin.mode) {
+    .Debug, .ReleaseSafe => false,
+    .ReleaseFast, .ReleaseSmall => true,
+};
+
+pub const panic = std.debug.FullPanic(if (use_minimal_panic) minimalPanic else std.debug.defaultPanic);
+
+/// Print the message through libc and abort, as the default handler would. The
+/// WebAssembly modules do not link libc, so they trap.
+fn minimalPanic(message: []const u8, _: ?usize) noreturn {
+    @branchHint(.cold);
+    if (!builtin.link_libc) @trap();
+    for ([_][]const u8{ "panic: ", message, "\n" }) |part| {
+        _ = std.c.write(std.posix.STDERR_FILENO, part.ptr, part.len);
+    }
+    std.c.abort();
+}
+
 // Error codes for C API
 pub const ZensError = enum(c_int) {
     Success = 0,
