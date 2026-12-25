@@ -1,0 +1,11 @@
+=== z-ens-normalize Zig Benchmarks (mode=ReleaseFast, warmup=256, samples=200x64) ===
+Cold first-call init + normalize: 858.19 ms
+normalize/ascii-short        p50=    679.3 ns  p95=    870.8 ns  p99=   1154.5 ns  IQR=     14.3 ns  mean=    703.8 ns     1420858 ops/s
+normalize/ascii-multilabel   p50=   1425.3 ns  p95=   1683.4 ns  p99=   2287.2 ns  IQR=     53.2 ns  mean=   1471.6 ns      679530 ops/s
+normalize/unicode-combining  p50=   3071.7 ns  p95=   3409.0 ns  p99=   4383.2 ns  IQR=    188.8 ns  mean=   3140.7 ns      318399 ops/s
+normalize/emoji-mixed        p50=   3216.8 ns  p95=   3719.0 ns  p99=   5493.7 ns  IQR=    208.7 ns  mean=   3356.5 ns      297930 ops/s
+normalize/invalid-ext        p50=    569.3 ns  p95=    778.3 ns  p99=    911.5 ns  IQR=      6.2 ns  mean=    590.9 ns     1692459 ops/s
+normalize/invalid-utf8       p50=     70.1 ns  p95=    104.5 ns  p99=    266.3 ns  IQR=      2.0 ns  mean=     74.6 ns    13399451 ops/s
+beautify/emoji-greek         p50=   2672.3 ns  p95=   3280.1 ns  p99=   4058.1 ns  IQR=    192.6 ns  mean=   2778.4 ns      359924 ops/s
+nf/nfc-decomposed            p50=    226.6 ns  p95=    314.3 ns  p99=    420.0 ns  IQR=      5.8 ns  mean=    236.9 ns     4220855 ops/s
+nf/nfd-composed              p50=    158.3 ns  p95=    226.9 ns  p99=    303.9 ns  IQR=      4.2 ns  mean=    164.5 ns     6080139 ops/s

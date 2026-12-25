@@ -1,0 +1,11 @@
+[
+ [514, "for (labels) |label| {"],
+ [515, "    defer _ = arena_state.reset(.retain_capacity);"],
+ [516, "    const arena = arena_state.allocator();"],
+ [519, "    const cps = try utf8ToUtf32(arena, label);"],
+ [522, "    const tokens = try self.outputTokenize(arena, cps, nf_fn, ef_fn);"],
+ [525, "    const normalized_cps = try normalizer_fn(self, arena, tokens);"],
+ [529, "    const normalized_label = try utf32ToUtf8(allocator, normalized_cps);"],
+ [531, "    try normalized_labels.append(allocator, normalized_label);"],
+ [535, "return try utils.join(allocator, normalized_labels.items);"]
+]

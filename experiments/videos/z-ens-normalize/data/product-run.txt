@@ -1,0 +1,6 @@
+ok   Nick.ETH -> nick.eth
+ok   Café.ETH -> café.eth
+deny a..eth -> EmptyLabel
+deny ab--test.eth -> InvalidLabelExtension
+deny test@example.eth -> DisallowedCharacter
+5 cases as expected, no leaks

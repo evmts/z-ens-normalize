@@ -1,0 +1,52 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.990
+Let's normalize an ENS name in a small Zig program.
+
+00:00:03.990 --> 00:00:08.830
+These two names look alike, but one stores its accent separately.
+
+00:00:08.830 --> 00:00:13.430
+ENS hashes the bytes, so an app must pick one spelling first.
+
+00:00:13.430 --> 00:00:16.630
+Fetch the library at an exact commit.
+
+00:00:16.630 --> 00:00:22.320
+Zig records the address and a content hash, so the code cannot change silently.
+
+00:00:22.320 --> 00:00:27.950
+Our sandbox cut off the direct download, so we used the same commit's archive.
+
+00:00:27.950 --> 00:00:31.150
+In build.zig, load the dependency.
+
+00:00:31.150 --> 00:00:35.870
+Then make it available to your program under a name you choose.
+
+00:00:35.870 --> 00:00:39.560
+Call normalize with an allocator and the name.
+
+00:00:39.560 --> 00:00:44.220
+On success you own the returned bytes, so free them when done.
+
+00:00:44.220 --> 00:00:48.510
+On failure you get a specific error and nothing to free.
+
+00:00:48.510 --> 00:00:53.110
+Run it. Two names normalize, and three bad names are refused.
+
+00:00:53.110 --> 00:00:56.430
+Each refusal says which rule was broken.
+
+00:00:56.430 --> 00:01:01.330
+Don't trust the printout alone. The program tests its own results.
+
+00:01:01.330 --> 00:01:05.680
+It exits with an error if any of these four checks fails.
+
+00:01:05.680 --> 00:01:09.850
+Use normalize for anything you hash, store or compare.
+
+00:01:09.850 --> 00:01:14.930
+Use beautify only for display. Here it swaps in the capital Greek Xi.
