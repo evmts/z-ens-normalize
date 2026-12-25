@@ -23,6 +23,11 @@ const Allocator = std.mem.Allocator;
 // Import ENSIP15 module from the built library
 const ens = @import("z_ens_normalize");
 
+test {
+    // Shares this module's embedded ENSIP-15 fixtures.
+    _ = @import("error_class_test.zig");
+}
+
 // ============================================================
 // Test Case Structure
 // ============================================================
