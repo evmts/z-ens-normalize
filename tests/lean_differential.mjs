@@ -16,15 +16,18 @@ for (let i = 0; i < 8192; i++) {
     names.push(name);
 }
 
+// Keep the last name unterminated. Its final H must survive getLine at EOF.
+names.push('A.ETH');
 const oracle = spawnSync('lake', ['env', 'lean', '--run', 'AsciiOracle.lean'], {
     cwd: new URL('../formal/', import.meta.url),
-    input: names.join('\n') + '\n',
+    input: names.join('\n'),
     encoding: 'utf8',
 });
 if (oracle.error) throw oracle.error;
 assert.equal(oracle.status, 0, oracle.stderr + oracle.stdout);
 const expected = oracle.stdout.trimEnd().split('\n');
 assert.equal(expected.length, names.length);
+assert.equal(expected.at(-1), '+a.eth');
 
 const { exports, transform } = await loadWasm(process.argv[2]);
 const encoder = new TextEncoder();

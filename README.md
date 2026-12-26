@@ -225,6 +225,11 @@ python3 scripts/check-memory-audit.py
 node tests/lean_differential.mjs zig-out/bin/z_ens_normalize.wasm
 ```
 
+The differential test sends 8,200 newline-terminated names and a final
+`A.ETH` without a trailing newline. The [Lean oracle](formal/AsciiOracle.lean)
+must return `+a.eth` for that final name. The leading `+` marks success,
+including the empty name. A single `-` marks rejection.
+
 See [docs/architecture.md](docs/architecture.md) for the full pipeline, NFC/NFD, C ABI, and
 WebAssembly design, and [AGENTS.md](AGENTS.md) for contributor/agent conventions.
 
