@@ -4,20 +4,24 @@ const Allocator = std.mem.Allocator;
 /// RuneSet is a set of Unicode codepoints (runes)
 /// Wraps a sorted slice of u21 codepoints for efficient membership testing
 pub const RuneSet = struct {
-    runes: []const u21, // Sorted, immutable, not owned by this struct
+    runes: []const u21, // Sorted and immutable. Ownership depends on the constructor.
 
     /// Create a RuneSet from an array of integers
     /// Allocates new memory to store the runes
     /// Caller is responsible for freeing the memory using deinit()
     pub fn fromInts(allocator: Allocator, ints: []const i32) !RuneSet {
         const runes = try allocator.alloc(u21, ints.len);
+        var sorted = true;
         for (ints, 0..) |val, i| {
             runes[i] = @intCast(val);
+            if (i != 0 and runes[i] < runes[i - 1]) sorted = false;
         }
+        // Decoded tables are already sorted. Only sort unordered inputs.
+        if (!sorted) std.mem.sort(u21, runes, {}, comptime std.sort.asc(u21));
         return RuneSet{ .runes = runes };
     }
 
-    /// Create a RuneSet from an existing slice (does not allocate)
+    /// Create a RuneSet from an existing sorted slice (does not allocate)
     /// The slice must remain valid for the lifetime of the RuneSet
     pub fn fromSlice(runes: []const u21) RuneSet {
         return RuneSet{ .runes = runes };
@@ -75,4 +79,33 @@ fn binarySearch(items: []const u21, key: u21) bool {
         }
     }
     return false;
+}
+
+test "fromInts preserves membership across permutations and duplicates" {
+    // Compare binary search with a linear scan on all lists of up to four
+    // values from a small alphabet, including both Unicode endpoints.
+    const alphabet = [_]i32{ 0, 1, 2, 0x10ffff };
+    var input: [4]i32 = undefined;
+    var combinations: usize = 1;
+    for (0..input.len + 1) |length| {
+        for (0..combinations) |code| {
+            var rest = code;
+            for (input[0..length]) |*value| {
+                value.* = alphabet[rest % alphabet.len];
+                rest /= alphabet.len;
+            }
+            const values = input[0..length];
+            const set = try RuneSet.fromInts(std.testing.allocator, values);
+            defer set.deinit(std.testing.allocator);
+            for (alphabet) |key| {
+                var found = false;
+                for (values) |value| {
+                    if (value == key) found = true;
+                }
+                try std.testing.expectEqual(found, set.contains(@intCast(key)));
+            }
+            try std.testing.expect(!set.contains(3));
+        }
+        combinations *= alphabet.len;
+    }
 }

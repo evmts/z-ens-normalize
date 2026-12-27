@@ -13,7 +13,7 @@ The registry covers the public C header and every production Zig file under `src
 
 **src/util/decoder.zig.** The input buffer is borrowed. The decoder owns its magic table until deinit. Array readers transfer one slice to the caller. ReadUnique owns its initial array through decoding of both run tables and any failed resize. On successful resize only the resized slice escapes. ReadString frees its decoded codepoints and relinquishes its growable UTF-8 buffer to the caller.
 
-**src/util/runeset.zig.** Sets built by fromInts and filter own their backing slices. Their owners call deinit with the creating allocator. fromSlice borrows immutable storage and its caller manages that lifetime. toArray creates an independent copy.
+**src/util/runeset.zig.** Sets built by fromInts and filter own their backing slices. When needed, fromInts sorts its own copy in place. Their owners call deinit with the creating allocator. fromSlice borrows sorted immutable storage and its caller manages that lifetime. toArray creates an independent copy.
 
 **src/nf/nf.zig.** An NF owns the version string, rune sets, ranks, decomposition slices and nested recomposition maps. Initialization transfers each decomposition on successful map insertion. Subsequent recomposition failures unwind through the table. Decomposition and composition own their work lists, stack and packed output independently. NFC and NFD transfer a fresh slice even for ASCII input.
 
@@ -42,5 +42,5 @@ The registry covers the public C header and every production Zig file under `src
 | `src/root.zig` | `cef69c2578131ce09172415220ea5561ab7f946a5c2721e1344bf0dbc2b7ce54` | — | — |
 | `src/root_c.zig` | `bb12be807fb5db7f5b0f9362d2c96ce697be2cbcd1ec7b7fa8f9b93a8eecfb6a` | alloc×1, deinit×1, free×4 | zens_init, zens_deinit, zens_normalize, zens_beautify, zens_free, zens_error_message, zens_alloc, zens_dealloc, zens_normalize_into, zens_beautify_into, zens_free_result |
 | `src/util/decoder.zig` | `0cb4511555b63ba075056d1afcabba8d169d5229d31b36408c1457e4e69cf839` | alloc×1, append×1, appendSlice×1, deinit×2, free×5, realloc×1, toOwnedSlice×2 | — |
-| `src/util/runeset.zig` | `d33a84919fae26dda6a7df123be621115c38c1381e60d33f96d957fdff2e3e6b` | alloc×1, append×1, deinit×1, dupe×1, free×1, toOwnedSlice×1 | — |
+| `src/util/runeset.zig` | `aac5a7584aeb28a60c2117c8480a15daf935a70777deef4b21fc12cb8e13f298` | alloc×1, append×1, deinit×1, dupe×1, free×1, toOwnedSlice×1 | — |
 | `include/z_ens_normalize.h` | `82c2ae447848a0b57930586068c9d543c6c2d81f5cbc5e54c1cd3225c7c4029a` | C declarations | — |
