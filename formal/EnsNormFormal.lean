@@ -782,18 +782,30 @@ def checkedGroup (groups : List (Nat → Bool)) (unique chars : List Nat) : Opti
   | none => none
   | some g => if chars.all g then some g else none
 
+/-- A selected candidate survives exactly when it accepts every character. -/
+theorem checkedGroup_iff (groups : List (Nat → Bool)) (unique chars : List Nat)
+    (g : Nat → Bool) :
+    checkedGroup groups unique chars = some g ↔
+      determineGroup groups unique = some g ∧ ∀ cp ∈ chars, g cp = true := by
+  constructor
+  · intro h
+    unfold checkedGroup at h
+    split at h
+    · contradiction
+    · rename_i candidate selected
+      split at h
+      · rename_i accepted
+        cases h
+        exact ⟨selected, List.all_eq_true.mp accepted⟩
+      · contradiction
+  · rintro ⟨selected, accepted⟩
+    simp [checkedGroup, selected, List.all_eq_true.mpr accepted]
+
 theorem checkedGroup_sound (groups : List (Nat → Bool)) (unique chars : List Nat)
     (g : Nat → Bool) (h : checkedGroup groups unique chars = some g) :
     g ∈ groups ∧ ∀ cp ∈ chars, g cp = true := by
-  unfold checkedGroup at h
-  split at h
-  · contradiction
-  · rename_i candidate selected
-    split at h
-    · rename_i accepted
-      cases h
-      exact ⟨determineGroup_mem groups unique _ selected, List.all_eq_true.mp accepted⟩
-    · contradiction
+  obtain ⟨selected, accepted⟩ := (checkedGroup_iff groups unique chars g).mp h
+  exact ⟨determineGroup_mem groups unique g selected, accepted⟩
 
 private def firstOnly (cp : Nat) : Bool := cp == 1
 private def secondOnly (cp : Nat) : Bool := cp == 2
