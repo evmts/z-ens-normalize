@@ -180,6 +180,9 @@
         async function loadWasm() {
             try {
                 const response = await fetch('../zig-out/bin/z_ens_normalize.wasm');
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status} fetching z_ens_normalize.wasm`);
+                }
                 const bytes = await response.arrayBuffer();
 
                 const { instance } = await WebAssembly.instantiate(bytes, {

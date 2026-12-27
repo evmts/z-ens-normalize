@@ -19,7 +19,7 @@ import EnsNormFormal.Hangul
      concrete ASCII ENSIP-15 instantiation (`normalizeAsciiName_idempotent`).
   5. Unicode Hangul algorithmic decomposition/composition roundtrip for all
      11,172 syllables (`src/nf/nf.zig`).
-  6. Script-group intersection soundness (`Ensip15.determineGroup`).
+  6. Script-group selection and validation (`determineGroup` followed by `checkGroup`).
 
   All proofs are complete and depend only on standard Lean 4 kernel axioms.
 -/
@@ -751,42 +751,59 @@ theorem normalizeAsciiName_idempotent (name out : List Nat)
     name out h
 
 -- ============================================================
--- 6. Script Group Intersection (mirrors Ensip15.determineGroup)
+-- 6. Early script selection and the membership pass in checkGroup
 -- ============================================================
 
-/-- Mirrors the iterative group filtering loop in `Ensip15.determineGroup`:
-    keeps only script groups that contain every codepoint in `unique`. -/
-def filterGroups (groups : List (Nat → Bool)) : List Nat → List (Nat → Bool)
-  | [] => groups
-  | cp :: rest => filterGroups (groups.filter (fun g => g cp)) rest
+/-- The Zig selector returns immediately when a single group survives.
+    It does not examine the remaining input in that case. Both empty
+    intersection errors are represented by none. -/
+def determineGroup (groups : List (Nat → Bool)) : List Nat → Option (Nat → Bool)
+  | [] => groups.head?
+  | cp :: rest =>
+    let surviving := groups.filter (fun g => g cp)
+    if surviving.length ≤ 1 then surviving.head? else determineGroup surviving rest
 
-def determineGroup (groups : List (Nat → Bool)) (unique : List Nat) : Option (Nat → Bool) :=
-  (filterGroups groups unique).head?
-
-private theorem filterGroups_subset (groups : List (Nat → Bool)) (unique : List Nat) :
-    ∀ g ∈ filterGroups groups unique, g ∈ groups ∧ ∀ cp ∈ unique, g cp = true := by
+theorem determineGroup_mem (groups : List (Nat → Bool)) (unique : List Nat)
+    (g : Nat → Bool) (h : determineGroup groups unique = some g) : g ∈ groups := by
   induction unique generalizing groups with
-  | nil =>
-    intro g hg
-    exact ⟨hg, by intro cp hcp; simp at hcp⟩
+  | nil => exact List.mem_of_head? h
   | cons cp rest ih =>
-    intro g hg
-    have hrec := ih (groups.filter (fun g => g cp)) g hg
-    rcases hrec with ⟨hfilt, hrest⟩
-    simp only [List.mem_filter] at hfilt
-    refine ⟨hfilt.1, ?_⟩
-    intro c hc
-    simp at hc
-    rcases hc with rfl | hmem
-    · exact hfilt.2
-    · exact hrest c hmem
+    simp only [determineGroup] at h
+    have hm : g ∈ groups.filter (fun f => f cp) := by
+      split at h
+      · exact List.mem_of_head? h
+      · exact ih _ h
+    exact (List.mem_filter.mp hm).1
 
-/-- Soundness of `determineGroup`: any selected script group belongs to the
-    configured group list and accepts every codepoint in the label. -/
-theorem determineGroup_sound (groups : List (Nat → Bool)) (unique : List Nat)
-    (g : Nat → Bool) (h : determineGroup groups unique = some g) :
-    g ∈ groups ∧ ∀ cp ∈ unique, g cp = true := by
-  unfold determineGroup at h
-  exact filterGroups_subset groups unique g (List.mem_of_head? h)
+/-- The membership loop in checkGroup visits all non-emoji characters,
+    even if determineGroup stopped at the first unique character. -/
+def checkedGroup (groups : List (Nat → Bool)) (unique chars : List Nat) : Option (Nat → Bool) :=
+  match determineGroup groups unique with
+  | none => none
+  | some g => if chars.all g then some g else none
+
+theorem checkedGroup_sound (groups : List (Nat → Bool)) (unique chars : List Nat)
+    (g : Nat → Bool) (h : checkedGroup groups unique chars = some g) :
+    g ∈ groups ∧ ∀ cp ∈ chars, g cp = true := by
+  unfold checkedGroup at h
+  split at h
+  · contradiction
+  · rename_i candidate selected
+    split at h
+    · rename_i accepted
+      cases h
+      exact ⟨determineGroup_mem groups unique _ selected, List.all_eq_true.mp accepted⟩
+    · contradiction
+
+private def firstOnly (cp : Nat) : Bool := cp == 1
+private def secondOnly (cp : Nat) : Bool := cp == 2
+
+/-- The unexamined suffix can invalidate a unique candidate. -/
+theorem early_candidate_rejected :
+    determineGroup [firstOnly, secondOnly] [1, 2] = some firstOnly ∧
+    checkedGroup [firstOnly, secondOnly] [1, 2] [1, 1, 2] = none := by
+  exact ⟨rfl, rfl⟩
+
+example : checkedGroup [firstOnly, secondOnly] [1] [1, 1] = some firstOnly := rfl
 
 end EnsNormFormal

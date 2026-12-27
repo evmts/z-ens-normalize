@@ -3,10 +3,9 @@
 //! This file defines all possible errors that can occur during
 //! ENS name normalization according to ENSIP15 specification.
 
-const std = @import("std");
-
-/// All possible normalization errors
-pub const Error = error{
+/// The validation stage emits only these errors. Allocation and UTF-8
+/// errors are propagated separately by the normalization pipeline.
+pub const ValidationError = error{
     /// Empty label (consecutive dots or leading/trailing dot)
     EmptyLabel,
 
@@ -22,7 +21,7 @@ pub const Error = error{
     /// Combining mark after emoji
     CMAfterEmoji,
 
-    /// Fenced character (ZWJ/ZWNJ) at start of label
+    /// Fenced character (e.g. U+2019) at start of label
     FencedLeading,
 
     /// Fenced character at end of label
@@ -33,9 +32,6 @@ pub const Error = error{
 
     /// Codepoint not allowed in any group
     DisallowedCharacter,
-
-    /// Characters from multiple conflicting groups
-    MixedGroups,
 
     /// Whole confusable sequence detected
     WholeConfusable,
@@ -48,8 +44,11 @@ pub const Error = error{
 
     /// Illegal mixture of characters from incompatible groups
     IllegalMixture,
+};
 
-    /// Other validation errors
+/// Retain the broader internal error vocabulary for callers of this module.
+pub const Error = ValidationError || error{
+    MixedGroups,
     InvalidCodepoint,
     InvalidEmoji,
     InvalidNormalization,

@@ -60,13 +60,13 @@ pub const Error = error{
     /// Underscore appears after the beginning of the label
     LeadingUnderscore,
 
-    /// Fenced character (ZWJ/ZWNJ) at the start of a label
+    /// Fenced character (e.g. U+2019) at the start of a label
     FencedLeading,
 
-    /// Adjacent fenced characters (ZWJ/ZWNJ)
+    /// Adjacent fenced characters (e.g. U+2019)
     FencedAdjacent,
 
-    /// Fenced character (ZWJ/ZWNJ) at the end of a label
+    /// Fenced character (e.g. U+2019) at the end of a label
     FencedTrailing,
 
     /// Character is not allowed in ENS names
@@ -201,7 +201,7 @@ pub fn shared() *const Ensip15 {
 /// defer allocator.free(normalized);
 /// // normalized = "nick.eth"
 /// ```
-pub fn normalize(allocator: std.mem.Allocator, name: []const u8) ![]u8 {
+pub fn normalize(allocator: std.mem.Allocator, name: []const u8) Error![]u8 {
     return shared().normalize(allocator, name);
 }
 
@@ -233,9 +233,9 @@ pub fn normalize(allocator: std.mem.Allocator, name: []const u8) ![]u8 {
 /// ```zig
 /// const beautified = try ens.beautify(allocator, "🚀vitalik.eth");
 /// defer allocator.free(beautified);
-/// // beautified = "🚀vitalik.eth" (with proper emoji presentation)
+/// // beautified = "🚀\u{FE0F}vitalik.eth" (with emoji presentation)
 /// ```
-pub fn beautify(allocator: std.mem.Allocator, name: []const u8) ![]u8 {
+pub fn beautify(allocator: std.mem.Allocator, name: []const u8) Error![]u8 {
     return shared().beautify(allocator, name);
 }
 

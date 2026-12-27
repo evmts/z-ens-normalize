@@ -1,6 +1,6 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
-const Ensip15 = @import("types.zig").Ensip15;
+const Ensip15 = @import("ensip15.zig").Ensip15;
 const OutputToken = @import("types.zig").OutputToken;
 
 // === Label Operations ===
@@ -408,4 +408,70 @@ test "flattenTokens multiple tokens" {
     try std.testing.expectEqual(@as(u21, 0x41), result[0]);
     try std.testing.expectEqual(@as(u21, 0x42), result[1]);
     try std.testing.expectEqual(@as(u21, 0x43), result[2]);
+}
+
+fn expectDisplay(cp: u21, expected: []const u8) !void {
+    const allocator = std.testing.allocator;
+    const text = try safeCodepoint(@import("../root.zig").shared(), allocator, cp);
+    defer allocator.free(text);
+    try std.testing.expectEqualStrings(expected, text);
+}
+
+test "display quotes printable text and resets direction" {
+    try expectDisplay('A', "\"A\u{200E}\" {41}");
+}
+
+test "display escapes a null with two digits" {
+    try expectDisplay(0, "{00}");
+}
+
+test "display does not render a joiner" {
+    try expectDisplay(0x200D, "{200D}");
+}
+
+test "display prefixes an isolated combining accent" {
+    try expectDisplay(0x301, "\"\u{25CC}\u{301}\u{200E}\" {301}");
+}
+
+test "display handles non-BMP scalars" {
+    try expectDisplay(0x1F680, "\"🚀\u{200E}\" {1F680}");
+}
+
+test "display substitutes a surrogate and preserves its number" {
+    try expectDisplay(0xD800, "\"\u{FFFD}\u{200E}\" {D800}");
+}
+
+test "display substitutes an out-of-range scalar" {
+    try expectDisplay(0x110000, "\"\u{FFFD}\u{200E}\" {110000}");
+}
+
+fn expectSequence(cps: []const u21, expected: []const u8) !void {
+    const allocator = std.testing.allocator;
+    const text = try safeImplode(@import("../root.zig").shared(), allocator, cps);
+    defer allocator.free(text);
+    try std.testing.expectEqualStrings(expected, text);
+}
+
+test "empty display needs no reset" {
+    try expectSequence(&.{}, "");
+}
+
+test "combining accent after a base needs no extra circle" {
+    try expectSequence(&.{ 'a', 0x301 }, "a\u{301}\u{200e}");
+}
+
+test "mixed display appends one reset after escaped controls" {
+    try expectSequence(&.{ 0x301, 9, 'B', 0x200E }, "\u{25CC}\u{301}{09}B{200E}\u{200E}");
+}
+
+fn allocateDisplay(allocator: Allocator) !void {
+    const ctx = @import("../root.zig").shared();
+    const point = try safeCodepoint(ctx, allocator, 0x301);
+    defer allocator.free(point);
+    const text = try safeImplode(ctx, allocator, &(@as([40]u21, @splat(0x200D))));
+    defer allocator.free(text);
+}
+
+test "display frees intermediate buffers on allocation failure" {
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, allocateDisplay, .{});
 }
