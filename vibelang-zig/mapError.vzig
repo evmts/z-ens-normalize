@@ -1,0 +1,15 @@
+mapError OutOfMemory
+mapError InvalidUtf8
+mapError InvalidLabelExtension
+mapError IllegalMixture
+mapError WholeConfusable
+mapError LeadingUnderscore
+mapError FencedLeading
+mapError FencedAdjacent
+mapError FencedTrailing
+mapError DisallowedCharacter
+mapError EmptyLabel
+mapError CMLeading
+mapError CMAfterEmoji
+mapError NSMDuplicate
+mapError NSMExcessive

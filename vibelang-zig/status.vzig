@@ -1,0 +1,17 @@
+status Success 0
+status OutOfMemory -1
+status InvalidUtf8 -2
+status InvalidLabelExtension -3
+status IllegalMixture -4
+status WholeConfusable -5
+status LeadingUnderscore -6
+status FencedLeading -7
+status FencedAdjacent -8
+status FencedTrailing -9
+status DisallowedCharacter -10
+status EmptyLabel -11
+status CMLeading -12
+status CMAfterEmoji -13
+status NSMDuplicate -14
+status NSMExcessive -15
+status UnknownError -99

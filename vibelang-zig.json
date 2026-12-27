@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "forms": {
+    "status": {
+      "fields": {
+        "name": "id",
+        "code": "i32"
+      },
+      "key": "name",
+      "emit": "    $name = $code,\n"
+    },
+    "mapError": {
+      "fields": {
+        "name": "ref:status"
+      },
+      "key": "name",
+      "emit": "            error.$name => .$name,\n"
+    },
+    "message": {
+      "fields": {
+        "name": "ref:status",
+        "text": "str"
+      },
+      "key": "name",
+      "emit": "        .$name => $text,\n"
+    }
+  },
+  "regions": [
+    {
+      "form": "status",
+      "file": "src/root_c.zig",
+      "source": "vibelang-zig/status.vzig",
+      "start": 20,
+      "lines": 17
+    },
+    {
+      "form": "mapError",
+      "file": "src/root_c.zig",
+      "source": "vibelang-zig/mapError.vzig",
+      "start": 41,
+      "lines": 15
+    },
+    {
+      "form": "message",
+      "file": "src/root_c.zig",
+      "source": "vibelang-zig/message.vzig",
+      "start": 188,
+      "lines": 16
+    }
+  ]
+}
