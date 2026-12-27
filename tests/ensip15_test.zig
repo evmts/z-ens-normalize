@@ -413,3 +413,70 @@ test "confusable detection - ASCII only" {
         return err;
     }
 }
+
+// A wider inferred error set on any of the four entrypoints breaks callers
+// that propagate only the documented errors. Require that contract here.
+fn checkPublicResult(result: ens.Error![]u8, expected: ens.Error![]const u8) !void {
+    if (result) |value| {
+        defer testing.allocator.free(value);
+        try testing.expectEqualStrings(try expected, value);
+    } else |err| {
+        if (expected) |_| return err else |want| try testing.expectEqual(want, err);
+    }
+}
+
+fn checkName(input: []const u8, normalized: ens.Error![]const u8, beautified: ens.Error![]const u8) !void {
+    const a = testing.allocator;
+    try checkPublicResult(ens.normalize(a, input), normalized);
+    try checkPublicResult(ens.beautify(a, input), beautified);
+    try checkPublicResult(ens.shared().normalize(a, input), normalized);
+    try checkPublicResult(ens.shared().beautify(a, input), beautified);
+}
+
+test "API preserves rocket presentation on beautification" {
+    try checkName("🚀Vitalik.ETH", "🚀vitalik.eth", "🚀\u{FE0F}vitalik.eth");
+}
+
+test "API composes decomposed input" {
+    try checkName("e\u{301}.ETH", "é.eth", "é.eth");
+}
+
+test "API rejects a leading curly apostrophe as fenced" {
+    try checkName("’alice", error.FencedLeading, error.FencedLeading);
+}
+
+test "API rejects adjacent curly apostrophes as fenced" {
+    try checkName("a’’b", error.FencedAdjacent, error.FencedAdjacent);
+}
+
+test "API rejects a trailing curly apostrophe as fenced" {
+    try checkName("alice’", error.FencedTrailing, error.FencedTrailing);
+}
+
+test "API rejects a joiner outside an emoji" {
+    try checkName("a\u{200D}b", error.DisallowedCharacter, error.DisallowedCharacter);
+}
+
+test "API rejects a leading non-joiner before checking fences" {
+    try checkName("\u{200C}bob", error.DisallowedCharacter, error.DisallowedCharacter);
+}
+
+test "API reports a missing label" {
+    try checkName("a..b", error.EmptyLabel, error.EmptyLabel);
+}
+
+test "API rejects truncated UTF-8" {
+    try checkName("x\xF0\x9F", error.InvalidUtf8, error.InvalidUtf8);
+}
+
+test "API rejects an invalid continuation byte" {
+    try checkName("a.\x80", error.InvalidUtf8, error.InvalidUtf8);
+}
+
+test "API preserves allocation errors on each path" {
+    const a = testing.failing_allocator;
+    try testing.expectError(error.OutOfMemory, ens.normalize(a, "foo.eth"));
+    try testing.expectError(error.OutOfMemory, ens.beautify(a, "foo.eth"));
+    try testing.expectError(error.OutOfMemory, ens.shared().normalize(a, "foo.eth"));
+    try testing.expectError(error.OutOfMemory, ens.shared().beautify(a, "foo.eth"));
+}

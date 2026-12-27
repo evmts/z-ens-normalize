@@ -20,7 +20,7 @@ const EmojiNode = types.EmojiNode;
 const Whole = types.Whole;
 
 const errors = @import("errors.zig");
-const Error = errors.Error;
+const Error = errors.ValidationError;
 
 const RuneSet = @import("../util/runeset.zig").RuneSet;
 const utils = @import("utils.zig");
@@ -489,9 +489,9 @@ pub const Ensip15 = struct {
         self: *const Ensip15,
         allocator: Allocator,
         name: []const u8,
-        nf_fn: *const fn (*const NF, Allocator, []const u21) anyerror![]u21,
+        comptime nf_fn: anytype,
         ef_fn: *const fn (*const EmojiSequence) []const u21,
-        normalizer_fn: *const fn (*const Ensip15, Allocator, []const OutputToken) anyerror![]u21,
+        comptime normalizer_fn: anytype,
     ) ![]u8 {
         // Split name by dots into labels
         const labels = try utils.split(allocator, name);
@@ -560,7 +560,7 @@ pub const Ensip15 = struct {
         self: *const Ensip15,
         allocator: Allocator,
         cps: []const u21,
-        nf_fn: *const fn (*const NF, Allocator, []const u21) anyerror![]u21,
+        comptime nf_fn: anytype,
         ef_fn: *const fn (*const EmojiSequence) []const u21,
     ) ![]OutputToken {
         var tokens: std.ArrayListUnmanaged(OutputToken) = .empty;
@@ -1069,14 +1069,14 @@ pub const Ensip15 = struct {
     fn utf32ToUtf8(allocator: Allocator, utf32: []const u21) ![]u8 {
         var total: usize = 0;
         for (utf32) |cp| {
-            total += try std.unicode.utf8CodepointSequenceLength(cp);
+            total += std.unicode.utf8CodepointSequenceLength(cp) catch return error.InvalidUtf8;
         }
         const result = try allocator.alloc(u8, total);
         errdefer allocator.free(result);
 
         var i: usize = 0;
         for (utf32) |cp| {
-            i += try std.unicode.utf8Encode(cp, result[i..]);
+            i += std.unicode.utf8Encode(cp, result[i..]) catch return error.InvalidUtf8;
         }
         return result;
     }

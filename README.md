@@ -167,9 +167,9 @@ The library defines the following error types:
 - `IllegalMixture` - Mixed scripts not allowed together
 - `WholeConfusable` - Label looks like a different script
 - `LeadingUnderscore` - Underscore appears after label start
-- `FencedLeading` - Zero-width joiner at label start
-- `FencedAdjacent` - Adjacent zero-width characters
-- `FencedTrailing` - Zero-width joiner at label end
+- `FencedLeading` - Fenced character such as U+2019 at label start
+- `FencedAdjacent` - Adjacent fenced characters
+- `FencedTrailing` - Fenced character such as U+2019 at label end
 - `DisallowedCharacter` - Character not allowed in ENS names
 - `EmptyLabel` - Zero-length label
 - `CMLeading` - Combining mark at label start
@@ -224,6 +224,11 @@ python3 verify/smt/run_smt_suite.py --check --self-test
 python3 scripts/check-memory-audit.py
 node tests/lean_differential.mjs zig-out/bin/z_ens_normalize.wasm
 ```
+
+The differential test sends 8,200 newline-terminated names and a final
+`A.ETH` without a trailing newline. The [Lean oracle](formal/AsciiOracle.lean)
+must return `+a.eth` for that final name. The leading `+` marks success,
+including the empty name. A single `-` marks rejection.
 
 See [docs/architecture.md](docs/architecture.md) for the full pipeline, NFC/NFD, C ABI, and
 WebAssembly design, and [AGENTS.md](AGENTS.md) for contributor/agent conventions.
@@ -467,7 +472,7 @@ zig build -Doptimize=ReleaseFast
 # Build for specific target
 zig build -Dtarget=x86_64-linux
 
-# Build static library for all targets
+# Build for the host and print the build summary
 zig build --summary all
 ```
 
@@ -485,9 +490,9 @@ zig build wasm-all     # All WASM variants
 
 ### Development Workflow
 
-1. **Sync with reference implementation:**
+1. **Stage the checked-in test data:**
    ```bash
-   # Update test data from go-ens-normalize
+   # Copy local JSON fixtures into zig-out/test-data/
    zig build copy-test-data
    ```
 

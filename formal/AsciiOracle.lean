@@ -8,7 +8,7 @@ def main : IO Unit := do
   repeat
     let line ← input.getLine
     if line.isEmpty then break
-    let chars := (line.dropEnd 1).toString.toList.map Char.toNat
+    let chars := (line.dropSuffix "\n").toString.toList.map Char.toNat
     match EnsNormFormal.normalizeAsciiName chars with
     | none => output.putStrLn "-"
     | some cps => output.putStrLn ("+" ++ String.ofList (cps.map Char.ofNat))

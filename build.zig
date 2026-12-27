@@ -237,6 +237,10 @@ pub fn build(b: *std.Build) void {
     skill_step.dependOn(&skill_test.step);
     e2e_step.dependOn(&skill_test.step);
 
+    const browser_test = b.addSystemCommand(&.{ "node", "tests/browser_example_test.mjs" });
+    browser_test.addFileArg(wasm_lib.getEmittedBin());
+    e2e_step.dependOn(&browser_test.step);
+
     const zig_bench_mod = b.createModule(.{
         .root_source_file = b.path("tests/bench.zig"),
         .target = target,

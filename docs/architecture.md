@@ -30,7 +30,7 @@ checkValidLabel:
   3. ASCII fast-path       (!has_emoji && isAscii -> checkLabelExtension -> _ASCII)
   4. Emoji-only fast-path  (has_emoji && non_emoji.len == 0 -> _EMOJI)
   5. checkCombiningMarks   (CMLeading, CMAfterEmoji)
-  6. checkFenced           (ZWJ/ZWNJ: FencedLeading, FencedAdjacent, FencedTrailing)
+  6. checkFenced           (e.g. U+2019: FencedLeading, FencedAdjacent, FencedTrailing)
   7. determineGroup        (script group intersection -> IllegalMixture / DisallowedCharacter)
   8. checkGroup            (NFD + NSMDuplicate / NSMExcessive when !cm_whitelisted)
   9. checkWhole            (whole-script confusable complement intersection)

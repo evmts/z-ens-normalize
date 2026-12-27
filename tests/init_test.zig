@@ -24,3 +24,20 @@ test "concurrent first callers see the same initialized singleton" {
     const shared = ens.shared();
     for (results) |result| try std.testing.expectEqual(shared, result);
 }
+
+test "normalized output is independent of input and subsequent calls" {
+    const allocator = std.testing.allocator;
+    const instance = ens.shared();
+    var input = "nick.eth".*;
+
+    const first = try instance.normalize(allocator, &input);
+    defer allocator.free(first);
+
+    input[0] = 'r';
+    try std.testing.expectEqualStrings("nick.eth", first);
+
+    const second = try instance.normalize(allocator, &input);
+    defer allocator.free(second);
+    try std.testing.expectEqualStrings("rick.eth", second);
+    try std.testing.expectEqualStrings("nick.eth", first);
+}

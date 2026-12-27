@@ -23,7 +23,7 @@ The registry covers the public C header and every production Zig file under `src
 
 **src/ensip15/ensip15.zig.** The owned context retains its allocator and releases each table through deinit. Synthetic groups own their allocated records, ASCII owns its filtered primary set, and Latin/Greek point into the group array. Initialization stages register cleanup as ownership becomes available. The transform arena owns codepoints, tokens, normalization and validation scratch for one label. It resets after encoding into the caller allocator. Each appended encoded label is freed after joining. Only the joined output escapes. Group intersection and whole-confusable checks retain pointers to immutable tables for the duration of the call.
 
-**src/ensip15/utils.zig.** split allocates the outer list of borrowed name slices. join and flattenTokens allocate contiguous copies. Formatting helpers grow the caller's list or transfer their own output with toOwnedSlice. uniqueRunes owns its temporary membership map and transfers the ordered output.
+**src/ensip15/utils.zig.** The caller owns the display helper results. Allocation failure tests cover intermediate lists and both returned buffers. split allocates the outer list of borrowed name slices. join and flattenTokens allocate contiguous copies. Formatting helpers grow the caller's list or transfer their own output with toOwnedSlice. uniqueRunes owns its temporary membership map and transfers the ordered output.
 
 **src/root.zig and src/ensip15/errors.zig.** A process-lifetime arena owns the shared context. The thread winning callOnce populates it before publishing the ready state. Convenience functions borrow this context and allocate each result through the caller allocator. Error declarations carry no storage ownership.
 
@@ -33,13 +33,13 @@ The registry covers the public C header and every production Zig file under `src
 
 | Source | SHA-256 | Direct calls | Exported functions |
 | --- | --- | --- | --- |
-| `src/ensip15/ensip15.zig` | `de0ee4e3ab6995a27f0365f6e18b713327a92b3a2c5148af9a7fd28dd4e1074f` | alloc×2, append×8, appendAssumeCapacity×1, appendSlice×3, create×3, deinit×48, destroy×6, dupe×1, ensureTotalCapacity×1, ensureTotalCapacityPrecise×1, free×36, put×6, reset×1, toOwnedSlice×4 | — |
-| `src/ensip15/errors.zig` | `34d05295b795b3a9f74ce6070f1468d9ea4c48f03167182a3fdea66871919062` | — | — |
+| `src/ensip15/ensip15.zig` | `c079b416a143649e79d84ae2d859a894a9b919df7cc4d8ba971b1d2fe296bb55` | alloc×2, append×8, appendAssumeCapacity×1, appendSlice×3, create×3, deinit×48, destroy×6, dupe×1, ensureTotalCapacity×1, ensureTotalCapacityPrecise×1, free×36, put×6, reset×1, toOwnedSlice×4 | — |
+| `src/ensip15/errors.zig` | `8b2ec55f08f07ebeb0cbcfe8024c43c92788cbd313df5272e51f86a6bede92d4` | — | — |
 | `src/ensip15/init.zig` | `d4f22b8232cfee43a8f123b1bc75e3bd35a1a62af36d494ef24f7d9aa30b5aab` | alloc×4, append×6, appendAssumeCapacity×2, appendSlice×3, create×2, deinit×26, destroy×3, dupe×1, ensureUnusedCapacity×2, free×27, put×8, toOwnedSlice×4 | — |
 | `src/ensip15/types.zig` | `4e4bc588b326f1d34075e7619d1f2816f12630f65db889675e53ed50e5cc2274` | create×1, getOrPut×1 | — |
-| `src/ensip15/utils.zig` | `8326bc1040f8b7b426dd331b409fc49b581681976896c7d0f07e9232d0d21d3a` | alloc×5, append×7, appendSlice×2, deinit×5, free×3, getOrPut×1, print×1, toOwnedSlice×4 | — |
+| `src/ensip15/utils.zig` | `48b15ae38b8f25d17351e5b04dd9db9bda2c1fd6285ac490e9ca683d2232354c` | alloc×5, append×7, appendSlice×2, deinit×5, free×7, getOrPut×1, print×1, toOwnedSlice×4 | — |
 | `src/nf/nf.zig` | `7f4ffa968b1aec7fd23be9dc805934ed5207dd39e43077e9b5845aba531ae2cf` | alloc×3, append×8, appendSlice×3, deinit×17, dupe×2, ensureTotalCapacity×2, free×16, getOrPut×1, put×4, toOwnedSlice×2 | — |
-| `src/root.zig` | `869434a8909d118a066ccd0174396bf95c298956d55eef72abf9a7f160c10f77` | — | — |
+| `src/root.zig` | `cef69c2578131ce09172415220ea5561ab7f946a5c2721e1344bf0dbc2b7ce54` | — | — |
 | `src/root_c.zig` | `595c881ae9316366838b60c952c102054ec2347c36bff26564bb798462d7a099` | alloc×1, deinit×1, free×4 | zens_init, zens_deinit, zens_normalize, zens_beautify, zens_free, zens_error_message, zens_alloc, zens_dealloc, zens_normalize_into, zens_beautify_into, zens_free_result |
 | `src/util/decoder.zig` | `0cb4511555b63ba075056d1afcabba8d169d5229d31b36408c1457e4e69cf839` | alloc×1, append×1, appendSlice×1, deinit×2, free×5, realloc×1, toOwnedSlice×2 | — |
 | `src/util/runeset.zig` | `d33a84919fae26dda6a7df123be621115c38c1381e60d33f96d957fdff2e3e6b` | alloc×1, append×1, deinit×1, dupe×1, free×1, toOwnedSlice×1 | — |
