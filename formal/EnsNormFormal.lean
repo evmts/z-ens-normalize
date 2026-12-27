@@ -697,8 +697,9 @@ theorem normalizeAsciiLabel_nonempty (l l' : List Nat)
           intro hemp
           simp [hemp] at hne
 
-theorem normalizeAsciiLabel_no_dot (l l' : List Nat)
-    (h : normalizeAsciiLabel l = some l') : DOT ∉ l' := by
+theorem normalizeAsciiLabel_chars_valid (l l' : List Nat)
+    (h : normalizeAsciiLabel l = some l') :
+    ∀ c ∈ l', isValidAsciiNormalizedChar c = true := by
   unfold normalizeAsciiLabel at h
   dsimp only at h
   split at h
@@ -712,10 +713,18 @@ theorem normalizeAsciiLabel_no_dot (l l' : List Nat)
         · rename_i _ hall _ _
           simp at h
           subst h
-          have hall' : ∀ c ∈ l.map asciiLower, isValidAsciiNormalizedChar c = true := by
-            simpa using hall
-          intro hdot
-          exact validAsciiNormalizedChar_ne_dot DOT (hall' DOT hdot) rfl
+          simpa using hall
+
+theorem normalizeAsciiLabel_no_dot (l l' : List Nat)
+    (h : normalizeAsciiLabel l = some l') : DOT ∉ l' := by
+  intro hdot
+  exact validAsciiNormalizedChar_ne_dot DOT (normalizeAsciiLabel_chars_valid l l' h DOT hdot) rfl
+
+theorem normalizeAsciiLabel_chars_fixed (l l' : List Nat)
+    (h : normalizeAsciiLabel l = some l') :
+    ∀ c ∈ l', asciiLower c = c := by
+  intro c hc
+  exact validAsciiNormalizedChar_fixed c (normalizeAsciiLabel_chars_valid l l' h c hc)
 
 theorem normalizeAsciiLabel_idempotent (l l' : List Nat)
     (h : normalizeAsciiLabel l = some l') : normalizeAsciiLabel l' = some l' := by
