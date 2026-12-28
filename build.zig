@@ -54,6 +54,18 @@ pub fn build(b: *std.Build) void {
     // Add external test files that import the main module
     // These tests can access the module via @import("z_ens_normalize")
 
+    const runeset_tests = b.createModule(.{
+        .root_source_file = b.path("tests/runeset_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    runeset_tests.addImport("runeset", b.createModule(.{
+        .root_source_file = b.path("src/util/runeset.zig"),
+        .target = target,
+        .optimize = optimize,
+    }));
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = runeset_tests })).step);
+
     // Create test modules
     const ensip15_test_mod = b.createModule(.{
         .root_source_file = b.path("tests/ensip15_test.zig"),
