@@ -95,6 +95,9 @@ int main(void) {
     zens_free_result(&result);
     zens_dealloc(buffer, sizeof emoji);
     zens_dealloc(NULL, 0);
+    buffer = zens_alloc(0);
+    CHECK(buffer != NULL);
+    zens_dealloc(buffer, 0);
     zens_deinit();
 
     CHECK(zens_init() == ZENS_SUCCESS);

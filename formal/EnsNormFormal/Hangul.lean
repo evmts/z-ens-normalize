@@ -114,4 +114,15 @@ theorem hangul_decompose_length (cp : Nat) (lo : S0 ≤ cp) (hi : cp < S1) :
     (hangulDecompose cp).length = if (cp - S0) % T_COUNT > 0 then 3 else 2 := by
   by_cases h : (cp - S0) % T_COUNT > 0 <;> simp [hangulDecompose, lo, hi, h]
 
+/-- Each emitted Jamo belongs to a modern composition range. The sentinel
+    T0 denotes an absent final consonant and must never be emitted. -/
+theorem hangul_decompose_jamo_ranges (cp j : Nat) (lo : S0 ≤ cp) (hi : cp < S1)
+    (member : j ∈ hangulDecompose cp) :
+    (L0 ≤ j ∧ j < L1) ∨ (V0 ≤ j ∧ j < V1) ∨ (T0 < j ∧ j < T1) := by
+  by_cases trailing : (cp - S0) % T_COUNT > 0 <;>
+    simp [hangulDecompose, lo, hi, trailing] at member <;>
+    simp only [S1, S_COUNT, N_COUNT, L1, V1, T1, S0, L0, V0, T0,
+      L_COUNT, V_COUNT, T_COUNT] at lo hi member trailing ⊢ <;>
+    omega
+
 end EnsNormFormal

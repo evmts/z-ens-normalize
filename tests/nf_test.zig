@@ -202,6 +202,31 @@ test "NF normalization tests" {
     try testing.expectEqual(total_tests, passed_tests);
 }
 
+test "every modern Hangul syllable has the expected Jamo and recomposes" {
+    const allocator = testing.allocator;
+    var nf = try NF.init(allocator);
+    defer nf.deinit(allocator);
+
+    // Enumerate the Jamo in Unicode order independently of NF's index arithmetic.
+    var syllable: u21 = 0xAC00;
+    for (0x1100..0x1113) |leading| {
+        for (0x1161..0x1176) |vowel| {
+            for (0x11A7..0x11C3) |trailing| {
+                const jamo = [_]u21{ @intCast(leading), @intCast(vowel), @intCast(trailing) };
+                const len: usize = if (trailing == 0x11A7) 2 else 3;
+                const parts = try nf.nfd(allocator, &.{syllable});
+                defer allocator.free(parts);
+                try testing.expectEqualSlices(u21, jamo[0..len], parts);
+                const composed = try nf.nfc(allocator, parts);
+                defer allocator.free(composed);
+                try testing.expectEqualSlices(u21, &.{syllable}, composed);
+                syllable += 1;
+            }
+        }
+    }
+    try testing.expectEqual(@as(u21, 0xD7A4), syllable);
+}
+
 // Verify NF can be initialized and deinitialized without leaks
 test "NF initialization" {
     const allocator = testing.allocator;
