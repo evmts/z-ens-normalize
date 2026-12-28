@@ -1,9 +1,12 @@
 name = "ens-norm-formal"
 version = "0.1.0"
-defaultTargets = ["EnsNormFormal"]
+defaultTargets = ["EnsNormFormal", "AsciiOracle"]
 
 [leanOptions]
 warningAsError = true
+
+[[lean_lib]]
+name = "AsciiOracle"
 
 [[lean_lib]]
 name = "EnsNormFormal"

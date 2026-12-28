@@ -14,7 +14,7 @@ import EnsNormFormal.Hangul
   3. ENSIP-15 label validators:
      - Leading-underscore automaton (`Ensip15.checkLeadingUnderscore`)
      - Label-extension `--` rule at indices 2..3 (`Ensip15.checkLabelExtension`)
-     - Fenced ZWJ/ZWNJ placement automaton (`Ensip15.checkFenced`)
+     - Fenced-character placement automaton (`Ensip15.checkFenced`)
   4. Compositional pipeline idempotence (`normalizeName_idempotent`) and
      concrete ASCII ENSIP-15 instantiation (`normalizeAsciiName_idempotent`).
   5. Unicode Hangul algorithmic decomposition/composition roundtrip for all
@@ -33,6 +33,7 @@ namespace EnsNormFormal
 def DOT : Nat := 0x2E
 def HYPHEN : Nat := 0x2D
 def UNDERSCORE : Nat := 0x5F
+def DOLLAR : Nat := 0x24
 
 -- ============================================================
 -- 1. Label Splitting & Joining (mirrors src/ensip15/utils.zig)
@@ -276,9 +277,10 @@ theorem splitLabels_joinLabels (ls : List (List Nat)) (hne : ls ≠ [])
 def asciiLower (c : Nat) : Nat :=
   if 0x41 ≤ c ∧ c ≤ 0x5A then c + 0x20 else c
 
-/-- Valid normalized ASCII ENS label codepoints: `[a-z0-9_-]`. -/
+/-- Valid normalized ASCII ENS label codepoints: `[a-z0-9$_-]`. -/
 def isValidAsciiNormalizedChar (c : Nat) : Bool :=
-  (0x61 ≤ c ∧ c ≤ 0x7A) || (0x30 ≤ c ∧ c ≤ 0x39) || c == HYPHEN || c == UNDERSCORE
+  (0x61 ≤ c ∧ c ≤ 0x7A) || (0x30 ≤ c ∧ c ≤ 0x39) || c == HYPHEN || c == UNDERSCORE ||
+    c == DOLLAR
 
 theorem asciiLower_idempotent (c : Nat) : asciiLower (asciiLower c) = asciiLower c := by
   unfold asciiLower
@@ -311,7 +313,7 @@ theorem asciiLower_map_idempotent (xs : List Nat) :
 
 theorem validAsciiNormalizedChar_fixed (c : Nat) (h : isValidAsciiNormalizedChar c = true) :
     asciiLower c = c := by
-  unfold isValidAsciiNormalizedChar HYPHEN UNDERSCORE at h
+  unfold isValidAsciiNormalizedChar HYPHEN UNDERSCORE DOLLAR at h
   unfold asciiLower
   split
   · exfalso
@@ -321,7 +323,7 @@ theorem validAsciiNormalizedChar_fixed (c : Nat) (h : isValidAsciiNormalizedChar
 
 theorem validAsciiNormalizedChar_ne_dot (c : Nat) (h : isValidAsciiNormalizedChar c = true) :
     c ≠ DOT := by
-  unfold isValidAsciiNormalizedChar HYPHEN UNDERSCORE at h
+  unfold isValidAsciiNormalizedChar HYPHEN UNDERSCORE DOLLAR at h
   unfold DOT
   simp at h
   omega
@@ -427,8 +429,9 @@ theorem checkLabelExtension_iff (cps : List Nat) :
     simp only [checkLabelExtension]
     by_cases h2 : c2 = HYPHEN <;> by_cases h3 : c3 = HYPHEN <;> simp [h2, h3]
 
-/-- Mirrors `Ensip15.checkFenced`: fenced characters (ZWJ/ZWNJ) cannot appear
-    at the start, at the end, or adjacent to each other. -/
+/-- Mirrors `Ensip15.checkFenced`: fenced characters cannot appear at the start,
+    at the end, or adjacent to each other. ENSIP-15 fences U+2019, U+2044, and
+    U+30FB; ZWJ is handled by emoji sequences, not by this rule. -/
 def checkFencedAux (isFenced : Nat → Bool) (prevFenced : Bool) : List Nat → Bool
   | [] => !prevFenced
   | c :: cs =>
@@ -443,6 +446,16 @@ def checkFenced (isFenced : Nat → Bool) : List Nat → Bool
   | c :: cs =>
     if isFenced c then false
     else checkFencedAux isFenced false cs
+
+/-- The ENSIP-15 fenced set, used by the concrete examples below. -/
+private def isEnsip15Fenced (cp : Nat) : Bool :=
+  cp == 0x2019 || cp == 0x2044 || cp == 0x30FB
+
+example : ([0x2019, 0x2044, 0x30FB] : List Nat).all (fun f =>
+    checkFenced isEnsip15Fenced [0x61, f, 0x62] &&
+    !checkFenced isEnsip15Fenced [f, 0x61] &&
+    !checkFenced isEnsip15Fenced [0x61, f] &&
+    !checkFenced isEnsip15Fenced [0x61, f, f, 0x62]) = true := rfl
 
 /-- Fenced characters cannot appear at position 0 of a label. -/
 theorem checkFenced_no_leading (isFenced : Nat → Bool) (c : Nat) (cs : List Nat)
@@ -667,7 +680,9 @@ theorem normalizeName_idempotent
         rw [hsplit, hmap2]
       · rw [hsplit, hlen]
 
-/-- Concrete ENSIP-15 ASCII label normalizer (mirrors `Ensip15.normalize` ASCII fast-path). -/
+/-- Concrete ENSIP-15 ASCII label normalizer (mirrors `Ensip15.normalize` ASCII fast-path).
+    `none` means rejected or outside this submodel: ENSIP-15 maps `'` (U+0027) to
+    non-ASCII `’` (U+2019), which is not modeled here. -/
 def normalizeAsciiLabel (label : List Nat) : Option (List Nat) :=
   let lowered := label.map asciiLower
   if lowered.isEmpty then none
@@ -678,6 +693,10 @@ def normalizeAsciiLabel (label : List Nat) : Option (List Nat) :=
 
 def normalizeAsciiName (name : List Nat) : Option (List Nat) :=
   normalizeName normalizeAsciiLabel name
+
+-- `$.eth` is already normalized.
+example : normalizeAsciiName [0x24, 0x2E, 0x65, 0x74, 0x68] =
+    some [0x24, 0x2E, 0x65, 0x74, 0x68] := rfl
 
 theorem normalizeAsciiLabel_nonempty (l l' : List Nat)
     (h : normalizeAsciiLabel l = some l') : l' ≠ [] := by

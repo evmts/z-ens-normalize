@@ -28,7 +28,7 @@ zig build test --summary all
 zig build fuzz --summary all
 zig build e2e --summary all
 zig build bench -Doptimize=ReleaseFast --summary all
-(cd formal && lake build)
+(cd formal && lake build && python3 check_proofs.py)
 ```
 
 For fast local iteration on the 78,681 conformance fixtures, pass `-Doptimize=ReleaseSafe`.
