@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
-import { loadWasm } from './wasm_transform.mjs';
+import { decodeResult, loadWasm } from './wasm_transform.mjs';
+
+assert.throws(() => decodeResult(Uint8Array.of(0xe2, 0x82)), TypeError);
+assert.equal(decodeResult(Uint8Array.of(0xef, 0xbb, 0xbf, 0x41)), '\ufeffA');
+assert.equal(decodeResult(Uint8Array.of(0xef, 0xbf, 0xbd)), '\ufffd');
 
 const encoder = new TextEncoder();
 // loadWasm supplies no imports, so a module that needs a host function fails here.

@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
+// Preserve every returned code point and fail on malformed UTF-8. A forgiving
+// decoder could erase an unexpected BOM or substitute U+FFFD in the oracle.
+const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+export function decodeResult(bytes) {
+    return decoder.decode(bytes);
+}
+
 export async function loadWasm(path) {
     const { instance: { exports } } = await WebAssembly.instantiate(await readFile(path));
-    const decoder = new TextDecoder();
 
     function transform(fn, bytes) {
         const input = exports.zens_alloc(bytes.length + 1);
@@ -24,7 +30,7 @@ export async function loadWasm(path) {
                 assert.equal(length, 0);
                 return code;
             }
-            return decoder.decode(new Uint8Array(exports.memory.buffer, pointer, length));
+            return decodeResult(new Uint8Array(exports.memory.buffer, pointer, length));
         } finally {
             exports.zens_free_result(result);
             exports.zens_dealloc(result, 12);
