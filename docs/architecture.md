@@ -74,6 +74,10 @@ utils.join(".") ─────────────────────�
 - Native release builds: `std.heap.smp_allocator` (lock-free multi-threaded throughput).
 - Native debug builds: `std.heap.DebugAllocator` (leak detection on `zens_deinit()`).
 
+### Panic Handling
+
+`src/root_c.zig` replaces Zig's default panic handler in ReleaseFast and ReleaseSmall, except on Windows. The default handler symbolizes a stack trace, which links the DWARF and object-file readers and, since Zig 0.16, all of `std.Io.Threaded`. The replacement prints `panic: <message>` through libc and aborts, or traps in the WebAssembly modules, which do not link libc. The WASI module therefore has no imports in these modes, and `tests/wasm_test.mjs` instantiates one without any. Debug and ReleaseSafe keep the default handler. Zig programs that import `src/root.zig` choose their own.
+
 ### ABI Surface
 
 | Symbol | Purpose |
