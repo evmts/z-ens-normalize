@@ -683,6 +683,8 @@ Built with [Zig](https://ziglang.org/) 🦎
 
 ## Testing the examples
 
+The Wasm result decoder throws a `TypeError` for truncated UTF-8, such as bytes `E2 82`. It preserves a leading U+FEFF and accepts an explicitly encoded U+FFFD replacement character.
+
 Run `zig build test e2e --summary all` with Node.js and Zig installed. The [WebAssembly test](tests/wasm_test.mjs) checks that `Nick.ETH` normalizes to `nick.eth`, an empty name stays empty, and `a..eth` returns error code `-11`. The [ENSIP-15](tests/ensip15_test.zig) and [Unicode](tests/nf_test.zig) tests use the fixtures in this repository.
 
 Update the affected pages in the same change as a [linked test](.smithers/doc-tests.json). [Smithers dependency checks](https://github.com/smithersai/action/blob/201f5da6e2334d60b13ad220f33c391a5403cbab/docs/impact.md)
