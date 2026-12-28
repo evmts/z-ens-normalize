@@ -1,0 +1,8 @@
+{
+  "README.md": [
+    "tests/wasm_test.mjs",
+    "tests/ensip15_test.zig",
+    "tests/nf_test.zig",
+    "tests/c_api_test.c"
+  ]
+}

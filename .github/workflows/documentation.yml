@@ -1,0 +1,48 @@
+name: Documentation examples
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  examples:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "26.15.1"
+      - name: Install Zig 0.15.2
+        run: |
+          curl -fsSL --retry 3 https://ziglang.org/download/0.15.2/zig-x86_64-linux-0.15.2.tar.xz -o "$RUNNER_TEMP/zig.tar.xz"
+          echo "02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239  $RUNNER_TEMP/zig.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/zig-x86_64-linux-0.15.2" >> "$GITHUB_PATH"
+      - run: zig build test e2e -j2 --summary all
+      - uses: smithersai/action/docs/native@201f5da6e2334d60b13ad220f33c391a5403cbab
+        with:
+          base: ${{ github.event.pull_request.base.sha || github.event.before }}
+  review-docs:
+    needs: examples
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.SMITHERS_DOCS_MODEL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "26.15.1"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.5
+      - uses: smithersai/action/docs/review@201f5da6e2334d60b13ad220f33c391a5403cbab
+        with:
+          model: ${{ vars.SMITHERS_DOCS_MODEL }}
+          api-key: ${{ secrets.OPENAI_API_KEY }}
