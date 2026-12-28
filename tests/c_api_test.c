@@ -75,6 +75,42 @@ int main(void) {
     }
     CHECK(strcmp(zens_error_message(ZENS_ERROR_UNKNOWN), "Unknown error") == 0);
 
+    /* Each rejection reaches C callers with its own code and message. The names
+     * are ENSIP-15 fixtures. Out of memory cannot be provoked through this API. */
+    const struct {
+        const char *name;
+        ZensErrorCode code;
+        const char *message;
+    } rejections[] = {
+        {"a\xe2\x82", ZENS_ERROR_INVALID_UTF8, "Invalid UTF-8 encoding"},
+        {"te--st", ZENS_ERROR_INVALID_LABEL_EXTENSION, "Invalid label extension (-- at positions 2-3)"},
+        {"ad\xd1\x96" "das", ZENS_ERROR_ILLEGAL_MIXTURE, "Illegal script mixture"},
+        {"\xce\xb1\xce\xb2\xce\xb1", ZENS_ERROR_WHOLE_CONFUSABLE, "Whole confusable"},
+        {"a_b", ZENS_ERROR_LEADING_UNDERSCORE, "Leading underscore"},
+        {"'a", ZENS_ERROR_FENCED_LEADING, "Fenced leading"},
+        {"a'\xe2\x80\x99" "a", ZENS_ERROR_FENCED_ADJACENT, "Fenced adjacent"},
+        {"gm\xe2\x80\x99", ZENS_ERROR_FENCED_TRAILING, "Fenced trailing"},
+        {"te st", ZENS_ERROR_DISALLOWED_CHARACTER, "Disallowed character"},
+        {".eth", ZENS_ERROR_EMPTY_LABEL, "Empty label"},
+        {"\xcc\x83", ZENS_ERROR_CM_LEADING, "Combining mark leading"},
+        {"\xf0\x9f\x92\xa9\xcc\x83", ZENS_ERROR_CM_AFTER_EMOJI, "Combining mark after emoji"},
+        {"\xd8\xa2\xd9\x8d\xd9\x8d", ZENS_ERROR_NSM_DUPLICATE, "Non-spacing mark duplicate"},
+        {"\xd8\xa5\xd8\x90\xd8\x91\xd8\x92\xd8\x93", ZENS_ERROR_NSM_EXCESSIVE, "Non-spacing mark excessive"}
+    };
+    for (size_t i = 0; i < sizeof(rejections) / sizeof(rejections[0]); i++) {
+        const uint8_t *name = (const uint8_t *)rejections[i].name;
+        const ZensResult results[] = {zens_normalize(name, 0), zens_beautify(name, 0)};
+        for (size_t j = 0; j < 2; j++) {
+            if (results[j].error_code != rejections[i].code) {
+                fprintf(stderr, "rejection %zu: expected %d, got %d\n", i, (int)rejections[i].code,
+                        (int)results[j].error_code);
+            }
+            CHECK(results[j].error_code == rejections[i].code);
+            CHECK(results[j].data == NULL && results[j].len == 0);
+            CHECK(strcmp(zens_error_message(results[j].error_code), rejections[i].message) == 0);
+        }
+    }
+
     /* Greek xi beautification: non-Greek label becomes uppercase Xi; Greek label stays lowercase */
     const char xi_only[] = "\xce\xbe.eth";
     const char xi_upper[] = "\xce\x9e.eth";
