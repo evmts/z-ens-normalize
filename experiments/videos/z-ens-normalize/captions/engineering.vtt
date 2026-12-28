@@ -1,0 +1,52 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:05.510
+Let's follow one request, a name with a separate accent, through the source.
+
+00:00:05.510 --> 00:00:10.960
+The public function borrows one shared set of tables, then calls transform.
+
+00:00:10.960 --> 00:00:16.220
+Transform splits the name at its dots and runs four steps on each label.
+
+00:00:16.220 --> 00:00:19.420
+Here is that loop in the real source.
+
+00:00:19.420 --> 00:00:24.380
+Scratch memory comes from an arena that is reset after every label.
+
+00:00:24.380 --> 00:00:29.580
+Only the final bytes use the caller's allocator, so one free is enough.
+
+00:00:29.580 --> 00:00:33.150
+The first label arrives as five code points.
+
+00:00:33.150 --> 00:00:36.900
+A lookup table maps the capital C to lowercase.
+
+00:00:36.900 --> 00:00:42.100
+Then Unicode composition joins the e and its accent into one character.
+
+00:00:42.100 --> 00:00:47.060
+Next, the validator works out which script the label is written in.
+
+00:00:47.060 --> 00:00:52.200
+The letter c leaves 4 of 167 groups. The accented é leaves only Latin.
+
+00:00:52.200 --> 00:00:57.650
+The accented label goes through every rule, including look-alike detection.
+
+00:00:57.650 --> 00:01:01.580
+The label eth is plain ASCII, so it returns early.
+
+00:01:01.580 --> 00:01:06.480
+Our accented name takes about 4.5 times as long as plain Nick.ETH.
+
+00:01:06.480 --> 00:01:11.860
+Plain ASCII names skip composition and the script checks. This one cannot.
+
+00:01:11.860 --> 00:01:16.880
+Both labels pass, the dots go back in, and the caller gets café.eth.
+
+00:01:16.880 --> 00:01:22.020
+Had either label broken a rule, the caller would get an error instead.

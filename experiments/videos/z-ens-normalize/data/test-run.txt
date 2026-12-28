@@ -1,0 +1,8 @@
+$ zig build test -Doptimize=ReleaseSafe --summary all   # excerpt
+Passed: 40068
+Failed: 0
+Total: 38613
+Passed: 38613
+Failed: 0
+Error cases: 17147
+Build Summary: 9/9 steps succeeded; 51/51 tests passed

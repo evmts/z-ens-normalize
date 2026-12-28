@@ -1,0 +1,15 @@
+{
+  "repo_sha": "2c1c284c753ffbe874ecbb48eb54ac7e81a8616b",
+  "fixtures": {"valid": 21466, "error": 17147, "total": 38613, "nf_checks": 40068},
+  "npm_js": {"monthly": 37318733, "weekly": 8459920, "version": "1.11.1"},
+  "npm_voltaire": {"monthly": 3159, "version": "0.7.0"},
+  "crates": {"total": 170756, "recent": 60004, "version": "0.2.0"},
+  "pypi": {"version": "3.0.10", "released": "2025-09-30"},
+  "go": {"version": "v0.1.1", "released": "2025-09-20"},
+  "voltaire_pin": "13d4a04f2be12f8988735d989c653f4f6cad68f3",
+  "snapshots": {
+    "13d4a04": {"date": "2026-11-24", "src_zig": 3927, "tests": 1015, "lean": 0},
+    "2c1c284": {"date": "2026-12-18", "src_zig": 3991, "tests": 1538, "lean": 923}
+  },
+  "unavailable": ["GitHub stars, forks, issues", "CI run results", "Download counts for this package", "Number of users"]
+}

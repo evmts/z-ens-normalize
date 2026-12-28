@@ -1,0 +1,55 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.660
+z-ens-normalize cleans up Ethereum Name Service names, in Zig.
+
+00:00:04.660 --> 00:00:09.380
+How well tested is it, who uses it, and what else is out there?
+
+00:00:09.380 --> 00:00:13.920
+ENSIP-15 is the naming standard. It ships 38,613 test names.
+
+00:00:13.920 --> 00:00:19.240
+This repo carries the same test file as the JavaScript reference library.
+
+00:00:19.240 --> 00:00:24.260
+We ran the full suite on the current main commit. Every case passed.
+
+00:00:24.260 --> 00:00:29.340
+We confirmed one user: Voltaire, whose Zig package pins this library.
+
+00:00:29.340 --> 00:00:34.240
+Voltaire's TypeScript package uses the JavaScript library instead.
+
+00:00:34.240 --> 00:00:38.960
+So Voltaire's npm downloads say nothing about use of this code.
+
+00:00:38.960 --> 00:00:44.220
+The JavaScript reference library has 37.3 million npm downloads a month.
+
+00:00:44.220 --> 00:00:48.330
+Ethereum toolkits such as ethers and viem pull it in.
+
+00:00:48.330 --> 00:00:53.530
+The reference project's README lists z-ens-normalize as the Zig option.
+
+00:00:53.530 --> 00:00:58.070
+Recent growth went into checking the code, not enlarging it.
+
+00:00:58.070 --> 00:01:02.730
+Tests grew by half, and 923 lines of formal proofs were added.
+
+00:01:02.730 --> 00:01:06.110
+The library itself grew by only 64 lines.
+
+00:01:06.110 --> 00:01:11.560
+Some adoption figures have no source we could read, so we leave them blank.
+
+00:01:11.560 --> 00:01:16.880
+Stars, CI results, downloads and user numbers are all marked unavailable.
+
+00:01:16.880 --> 00:01:21.840
+Strong evidence that it is correct. Early evidence that it is used.
+
+00:01:21.840 --> 00:01:26.740
+The next useful sign would be a user outside its own organization.

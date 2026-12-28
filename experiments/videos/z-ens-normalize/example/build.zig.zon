@@ -1,0 +1,13 @@
+.{
+    .name = .ens_demo,
+    .version = "0.0.0",
+    .fingerprint = 0xe65361c7571bbf9b,
+    .minimum_zig_version = "0.15.1",
+    .dependencies = .{
+        .z_ens_normalize = .{
+            .url = "https://github.com/evmts/z-ens-normalize/archive/2c1c284c753ffbe874ecbb48eb54ac7e81a8616b.tar.gz",
+            .hash = "z_ens_normalize-0.0.0-Iv6nMBLUQgC-cQgButRih0HJPbWRmSx4X9hBmy4ifMHj",
+        },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "src" },
+}
